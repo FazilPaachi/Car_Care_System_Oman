@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+
+{% block title %}
+{{ job_card.job_number }}
+{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+
+    <div>
+
+        <h2 class="mb-0">{{ job_card.job_number }}</h2>
+
+        <span class="text-muted">
+            Created {{ job_card.created_at|date:"d M Y, H:i" }}
+        </span>
+
+    </div>
+
+    <a href="{% url 'vehicles:detail' job_card.vehicle.pk %}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i>
+        Back to Vehicle
+    </a>
+
+</div>
+
+<div class="row">
+
+    <div class="col-lg-4">
+
+        <div class="card shadow-sm mb-3">
+
+            <div class="card-header">
+                Customer
+            </div>
+
+            <div class="card-body">
+
+                <h5>{{ job_card.customer.full_name }}</h5>
+
+                <p class="text-muted mb-3">
+                    📞 {{ job_card.customer.phone_number }}
+                </p>
+
+                <a href="{% url 'customers:detail' job_card.customer.pk %}" class="btn btn-outline-primary btn-sm">
+                    View Profile
+                </a>
+
+            </div>
+
+        </div>
+
+        <div class="card shadow-sm mb-3">
+
+            <div class="card-header">
+                Vehicle
+            </div>
+
+            <div class="card-body">
+
+                <h5>{{ job_card.vehicle.registration_number }}</h5>
+
+                <p class="text-muted mb-3">
+                    {{ job_card.vehicle.make }} {{ job_card.vehicle.model }}
+                </p>
+
+                <a href="{% url 'vehicles:detail' job_card.vehicle.pk %}" class="btn btn-outline-primary btn-sm">
+                    View Vehicle
+                </a>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="col-lg-8">
+
+        <div class="card shadow-sm mb-3">
+
+            <div class="card-header">
+                Job Details
+            </div>
+
+            <div class="card-body">
+
+                <p>
+                    <strong>Priority</strong><br>
+
+                    {% if job_card.priority == "URGENT" %}
+                        <span class="badge bg-danger">{{ job_card.get_priority_display }}</span>
+                    {% elif job_card.priority == "HIGH" %}
+                        <span class="badge bg-warning text-dark">{{ job_card.get_priority_display }}</span>
+                    {% elif job_card.priority == "LOW" %}
+                        <span class="badge bg-secondary">{{ job_card.get_priority_display }}</span>
+                    {% else %}
+                        <span class="badge bg-primary">{{ job_card.get_priority_display }}</span>
+                    {% endif %}
+                </p>
+
+                <p class="mb-0">
+                    <strong>Remarks</strong><br>
+                    {{ job_card.remarks|default:"—"|linebreaksbr }}
+                </p>
+
+            </div>
+
+        </div>
+
+        <div class="card shadow-sm">
+
+            <div class="card-header">
+                Services
+            </div>
+
+            <div class="card-body">
+
+                <table class="table table-hover mb-0">
+
+                    <thead>
+
+                        <tr>
+                            <th>Service</th>
+                            <th>Est. Duration</th>
+                            <th>Mechanic</th>
+                            <th>Status</th>
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+
+                    {% for line in job_card.services.all %}
+
+                        <tr>
+
+                            <td>{{ line.service.name }}</td>
+
+                            <td>{{ line.service.estimated_duration }} min</td>
+
+                            <td>{{ line.technician|default:"Not assigned" }}</td>
+
+                            <td>
+
+                                {% if line.status == "COMPLETED" %}
+                                    <span class="badge bg-success">{{ line.get_status_display }}</span>
+                                {% elif line.status == "IN_PROGRESS" %}
+                                    <span class="badge bg-primary">{{ line.get_status_display }}</span>
+                                {% elif line.status == "WAITING_FOR_PARTS" %}
+                                    <span class="badge bg-warning text-dark">{{ line.get_status_display }}</span>
+                                {% elif line.status == "CANCELLED" %}
+                                    <span class="badge bg-danger">{{ line.get_status_display }}</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">{{ line.get_status_display }}</span>
+                                {% endif %}
+
+                            </td>
+
+                        </tr>
+
+                    {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

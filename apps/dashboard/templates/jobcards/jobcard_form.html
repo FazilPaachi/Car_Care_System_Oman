@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+
+{% block title %}
+New Job Card
+{% endblock %}
+
+{% block content %}
+
+<div class="card shadow-sm">
+
+    <div class="card-header">
+
+        <h3 class="mb-0">
+            New Job Card
+        </h3>
+
+        <small class="text-muted">
+            {{ vehicle.registration_number }} · {{ vehicle.make }} {{ vehicle.model }}
+            · Owner: {{ customer.full_name }} ({{ customer.phone_number }})
+        </small>
+
+    </div>
+
+    <div class="card-body">
+
+        {% if not form.fields.services.queryset.exists %}
+
+            <div class="alert alert-warning">
+
+                No services available yet. Add the services your garage offers first.
+
+                <a href="{% url 'services:create' %}" class="alert-link">Add a service</a>
+
+            </div>
+
+        {% endif %}
+
+        <form method="post">
+
+            {% csrf_token %}
+
+            {{ form.non_field_errors }}
+
+            <div class="mb-3">
+
+                <label class="form-label fw-semibold">Services</label>
+
+                {% for checkbox in form.services %}
+
+                    <div class="form-check">
+
+                        {{ checkbox.tag }}
+
+                        <label class="form-check-label" for="{{ checkbox.id_for_label }}">
+                            {{ checkbox.choice_label }}
+                        </label>
+
+                    </div>
+
+                {% endfor %}
+
+                {% for error in form.services.errors %}
+                    <div class="text-danger">{{ error }}</div>
+                {% endfor %}
+
+            </div>
+
+            <div class="row">
+
+                <div class="col-md-4">
+                    {% include "components/form_field.html" with field=form.priority %}
+                </div>
+
+            </div>
+
+            {% include "components/form_field.html" with field=form.remarks %}
+
+            <div class="d-flex justify-content-end gap-2">
+
+                <a href="{% url 'vehicles:detail' vehicle.pk %}" class="btn btn-secondary">
+                    Cancel
+                </a>
+
+                <button class="btn btn-success" type="submit">
+                    Create Job Card
+                </button>
+
+            </div>
+
+        </form>
+
+    </div>
+
+</div>
+
+{% endblock %}

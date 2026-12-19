@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block title %}
+Add Service
+{% endblock %}
+
+{% block content %}
+
+<div class="card shadow-sm">
+
+    <div class="card-header">
+
+        <h3 class="mb-0">
+            Add Service
+        </h3>
+
+    </div>
+
+    <div class="card-body">
+
+        <form method="post">
+
+            {% csrf_token %}
+
+            {{ form.non_field_errors }}
+
+            {% include "components/form_field.html" with field=form.name %}
+
+            {% include "components/form_field.html" with field=form.description %}
+
+            {% include "components/form_field.html" with field=form.estimated_duration %}
+
+            <div class="d-flex justify-content-end gap-2">
+
+                <a href="{% url 'services:list' %}" class="btn btn-secondary">
+                    Cancel
+                </a>
+
+                <button class="btn btn-success" type="submit">
+                    Save Service
+                </button>
+
+            </div>
+
+        </form>
+
+    </div>
+
+</div>
+
+{% endblock %}

@@ -86,13 +86,12 @@ class VehicleForm(forms.ModelForm):
             ),
         }
 
+    def clean_registration_number(self):
+        registration = (
+            self.cleaned_data["registration_number"]
+            .replace(" ", "")
+            .strip()
+            .upper()
+        )
 
-def clean_registration_number(self):
-    registration = (
-        self.cleaned_data["registration_number"]
-        .replace(" ", "")
-        .strip()
-        .upper()
-    )
-
-    return registration
+        return registration

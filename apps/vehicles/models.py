@@ -98,11 +98,10 @@ class Vehicle(BaseModel):
         ordering = ["registration_number"]
         verbose_name = "Vehicle"
         verbose_name_plural = "Vehicles"
-
+    
     def __str__(self):
         return f"{self.registration_number} - {self.make} {self.model}"
-
-@property
-
-def display_name(self):
-    return f"{self.make} {self.model}"
+    @property
+    
+    def display_name(self):
+        return f"{self.make} {self.model}"

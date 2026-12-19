@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+
+{% block title %}
+Vehicles
+{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+
+    <h2 class="mb-0">Vehicles</h2>
+
+    <a href="{% url 'customers:list' %}" class="btn btn-outline-primary">
+        <i class="bi bi-person-plus"></i>
+        Add via Customer
+    </a>
+
+</div>
+
+{% include "components/search_bar.html" with search_placeholder="Search by registration number, make, model, or owner" %}
+
+{% if vehicles %}
+
+    {% if search %}
+        <p class="text-muted">
+            {{ vehicles|length }} result{{ vehicles|length|pluralize }} for "{{ search }}"
+        </p>
+    {% endif %}
+
+    <div class="card shadow-sm">
+
+        <div class="card-body">
+
+            <table class="table table-hover align-middle mb-0">
+
+                <thead>
+
+                    <tr>
+                        <th>Registration</th>
+                        <th>Vehicle</th>
+                        <th>Owner</th>
+                        <th>Fuel</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+
+                </thead>
+
+                <tbody>
+
+                {% for vehicle in vehicles %}
+
+                    <tr>
+
+                        <td>
+                            <a href="{% url 'vehicles:detail' vehicle.pk %}" class="fw-semibold text-decoration-none">
+                                {{ vehicle.registration_number }}
+                            </a>
+                        </td>
+
+                        <td>
+                            {{ vehicle.make }} {{ vehicle.model }}{% if vehicle.variant %} {{ vehicle.variant }}{% endif %}
+                            {% if vehicle.manufacture_year %}
+                                <br><small class="text-muted">{{ vehicle.manufacture_year }}</small>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <a href="{% url 'customers:detail' vehicle.customer.pk %}" class="text-decoration-none">
+                                {{ vehicle.customer.full_name }}
+                            </a>
+                            <br>
+                            <small class="text-muted">{{ vehicle.customer.phone_number }}</small>
+                        </td>
+
+                        <td>{{ vehicle.get_fuel_type_display|default:"—" }}</td>
+
+                        <td class="text-end">
+
+                            <a href="{% url 'vehicles:detail' vehicle.pk %}" class="btn btn-outline-primary btn-sm">
+                                <i class="bi bi-eye"></i>
+                                View
+                            </a>
+
+                            <a href="{% url 'jobcards:create' vehicle.pk %}" class="btn btn-success btn-sm">
+                                <i class="bi bi-clipboard-plus"></i>
+                                Job Card
+                            </a>
+
+                        </td>
+
+                    </tr>
+
+                {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+{% elif search %}
+
+    <div class="alert alert-warning text-center">
+
+        <h5>No matching vehicle found</h5>
+
+        <p class="mb-0">Try another registration number, make, model, or owner.</p>
+
+    </div>
+
+{% else %}
+
+    <div class="alert alert-info text-center">
+
+        <h5>No vehicles yet</h5>
+
+        <p class="mb-3">Vehicles are added from a customer's profile.</p>
+
+        <a href="{% url 'customers:list' %}" class="btn btn-primary">
+            Go to Customers
+        </a>
+
+    </div>
+
+{% endif %}
+
+{% endblock %}

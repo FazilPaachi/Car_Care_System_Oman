@@ -5,7 +5,7 @@
             name="search"
             value="{{ search }}"
             class="form-control"
-            placeholder="Search by name, phone number, or registration number"
+            placeholder="{{ search_placeholder|default:'Search by name, phone number, or registration number' }}"
             autocomplete="off"
         >
 

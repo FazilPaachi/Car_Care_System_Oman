@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+
+{% block title %}
+Job Cards
+{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+
+    <div>
+        <h2 class="mb-0">Job Cards</h2>
+        <small class="text-muted">Most urgent first. Oldest first within the same priority.</small>
+    </div>
+
+    <a href="{% url 'vehicles:list' %}" class="btn btn-success">
+        <i class="bi bi-clipboard-plus"></i>
+        New Job Card
+    </a>
+
+</div>
+
+{% include "components/search_bar.html" with search_placeholder="Search by job number, registration number, or customer" %}
+
+{% if job_cards %}
+
+    {% if search %}
+        <p class="text-muted">
+            {{ job_cards|length }} result{{ job_cards|length|pluralize }} for "{{ search }}"
+        </p>
+    {% endif %}
+
+    <div class="card shadow-sm">
+
+        <div class="card-body">
+
+            <table class="table table-hover align-middle mb-0">
+
+                <thead>
+
+                    <tr>
+                        <th>Job No.</th>
+                        <th>Priority</th>
+                        <th>Vehicle</th>
+                        <th>Customer</th>
+                        <th>Services</th>
+                        <th>Created</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+
+                </thead>
+
+                <tbody>
+
+                {% for job in job_cards %}
+
+                    <tr>
+
+                        <td>
+                            <a href="{% url 'jobcards:detail' job.pk %}" class="fw-semibold text-decoration-none">
+                                {{ job.job_number }}
+                            </a>
+                        </td>
+
+                        <td>
+                            {% include "components/priority_badge.html" with priority=job.priority label=job.get_priority_display %}
+                        </td>
+
+                        <td>
+                            <a href="{% url 'vehicles:detail' job.vehicle.pk %}" class="text-decoration-none">
+                                {{ job.vehicle.registration_number }}
+                            </a>
+                            <br>
+                            <small class="text-muted">{{ job.vehicle.make }} {{ job.vehicle.model }}</small>
+                        </td>
+
+                        <td>
+                            <a href="{% url 'customers:detail' job.customer.pk %}" class="text-decoration-none">
+                                {{ job.customer.full_name }}
+                            </a>
+                            <br>
+                            <small class="text-muted">{{ job.customer.phone_number }}</small>
+                        </td>
+
+                        <td>
+                            {{ job.completed_services }} / {{ job.total_services }} done
+                        </td>
+
+                        <td>{{ job.created_at|date:"d M Y" }}</td>
+
+                        <td class="text-end">
+                            <a href="{% url 'jobcards:detail' job.pk %}" class="btn btn-outline-primary btn-sm">
+                                <i class="bi bi-eye"></i>
+                                View
+                            </a>
+                        </td>
+
+                    </tr>
+
+                {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+{% elif search %}
+
+    <div class="alert alert-warning text-center">
+
+        <h5>No matching job card found</h5>
+
+        <p class="mb-0">Try another job number, registration number, or customer.</p>
+
+    </div>
+
+{% else %}
+
+    <div class="alert alert-info text-center">
+
+        <h5>No job cards yet</h5>
+
+        <p class="mb-3">Job cards are created from a vehicle.</p>
+
+        <a href="{% url 'vehicles:list' %}" class="btn btn-primary">
+            Choose a Vehicle
+        </a>
+
+    </div>
+
+{% endif %}
+
+{% endblock %}

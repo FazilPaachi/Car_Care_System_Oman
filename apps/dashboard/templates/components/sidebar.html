@@ -12,14 +12,19 @@
         Customer
         </a>
 
-        <a href="#" class="list-group-item list-group-item-action">
+        <a href="{% url 'vehicles:list' %}" class="list-group-item list-group-item-action">
             <i class="bi bi-car-front"></i>
             Vehicles
         </a>
 
-        <a href="#" class="list-group-item list-group-item-action">
+        <a href="{% url 'jobcards:list' %}" class="list-group-item list-group-item-action">
             <i class="bi bi-clipboard-check"></i>
             Job Cards
+        </a>
+
+        <a href="{% url 'services:list' %}" class="list-group-item list-group-item-action">
+            <i class="bi bi-wrench-adjustable"></i>
+            Services
         </a>
 
         <a href="#" class="list-group-item list-group-item-action">

@@ -16,13 +16,15 @@
 
             {% for vehicle in customer.vehicles.all %}
 
-                <li>
+            <li>
+                <a href="{% url 'vehicles:detail' vehicle.pk %}" class="text-decoration-none">
                     {{ vehicle.registration_number }}
-                </li>
+                </a>
+            </li>
 
             {% empty %}
 
-                <li>No vehicles added.</li>
+            <li>No vehicles added.</li>
 
             {% endfor %}
 

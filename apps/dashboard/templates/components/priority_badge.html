@@ -1,0 +1,9 @@
+{% if priority == "URGENT" %}
+    <span class="badge bg-danger">{{ label }}</span>
+{% elif priority == "HIGH" %}
+    <span class="badge bg-warning text-dark">{{ label }}</span>
+{% elif priority == "LOW" %}
+    <span class="badge bg-secondary">{{ label }}</span>
+{% else %}
+    <span class="badge bg-primary">{{ label }}</span>
+{% endif %}

@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}
+Services
+{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+
+    <h2 class="mb-0">Services</h2>
+
+    <a href="{% url 'services:create' %}" class="btn btn-success">
+        <i class="bi bi-plus-lg"></i>
+        Add Service
+    </a>
+
+</div>
+
+{% if services %}
+
+    <div class="card shadow-sm">
+
+        <div class="card-body">
+
+            <table class="table table-hover mb-0">
+
+                <thead>
+
+                    <tr>
+                        <th>Name</th>
+                        <th>Description</th>
+                        <th>Est. Duration</th>
+                        <th>Status</th>
+                    </tr>
+
+                </thead>
+
+                <tbody>
+
+                {% for service in services %}
+
+                    <tr>
+                        <td class="fw-semibold">{{ service.name }}</td>
+                        <td>{{ service.description|default:"—" }}</td>
+                        <td>{{ service.estimated_duration }} min</td>
+                        <td>
+                            {% if service.is_active %}
+                                <span class="badge bg-success">Active</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Inactive</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+
+                {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+{% else %}
+
+    <div class="alert alert-info text-center">
+
+        <h5>No services yet</h5>
+
+        <p class="mb-3">Add the services your garage offers so they can be selected on job cards.</p>
+
+        <a href="{% url 'services:create' %}" class="btn btn-success">
+            <i class="bi bi-plus-lg"></i>
+            Add Service
+        </a>
+
+    </div>
+
+{% endif %}
+
+{% endblock %}

@@ -45,18 +45,17 @@ class CustomerForm(forms.ModelForm):
             ),
         }
 
+    def clean_phone_number(self):
+        phone = self.cleaned_data["phone_number"].strip()
 
-def clean_phone_number(self):
-    phone = self.cleaned_data["phone_number"].strip()
+        if not phone.isdigit():
+            raise forms.ValidationError(
+                "Phone number should contain only digits."
+            )
 
-    if not phone.isdigit():
-        raise forms.ValidationError(
-            "Phone number should contain only digits."
-        )
+        if len(phone) != 10:
+            raise forms.ValidationError(
+                "Phone number must contain exactly 10 digits."
+            )
 
-    if len(phone) != 10:
-        raise forms.ValidationError(
-            "Phone number must contain exactly 10 digits."
-        )
-
-    return phone
+        return phone
