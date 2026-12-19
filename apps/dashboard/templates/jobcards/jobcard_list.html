@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}
-Job Cards
+{% if user.is_mechanic %}My Jobs{% else %}Job Cards{% endif %}
 {% endblock %}
 
 {% block content %}
@@ -9,30 +9,129 @@ Job Cards
 <div class="d-flex justify-content-between align-items-center mb-4">
 
     <div>
-        <h2 class="mb-0">Job Cards</h2>
+        <h2 class="mb-0">{% if user.is_mechanic %}My Jobs{% else %}Job Cards{% endif %}</h2>
         <small class="text-muted">Most urgent first. Oldest first within the same priority.</small>
     </div>
 
-    <a href="{% url 'vehicles:list' %}" class="btn btn-success">
-        <i class="bi bi-clipboard-plus"></i>
-        New Job Card
-    </a>
+    {% if user.can_manage_jobs %}
+        <a href="{% url 'vehicles:list' %}" class="btn btn-success">
+            <i class="bi bi-clipboard-plus"></i>
+            New Job Card
+        </a>
+    {% endif %}
 
 </div>
 
-{% include "components/search_bar.html" with search_placeholder="Search by job number, registration number, or customer" %}
+<!-- Status filter -->
+<ul class="nav nav-pills mb-3">
+
+    <li class="nav-item">
+        <a class="nav-link {% if not current_status %}active{% endif %}"
+           href="{% querystring status=None %}">
+            All
+        </a>
+    </li>
+
+    {% for value, label in status_choices %}
+        <li class="nav-item">
+            <a class="nav-link {% if current_status == value %}active{% endif %}"
+               href="{% querystring status=value %}">
+                {{ label }}
+            </a>
+        </li>
+    {% endfor %}
+
+</ul>
+
+<!-- Search and date range -->
+<form method="get" class="card shadow-sm mb-4">
+
+    <div class="card-body">
+
+        {% if current_status %}
+            <input type="hidden" name="status" value="{{ current_status }}">
+        {% endif %}
+
+        {% for error in filter_form.non_field_errors %}
+            <div class="alert alert-warning py-2">{{ error }}</div>
+        {% endfor %}
+
+        <div class="row g-3 align-items-end">
+
+            <div class="col-lg-5">
+                <label for="id_search" class="form-label">Search</label>
+                <input
+                    type="text"
+                    name="search"
+                    id="id_search"
+                    value="{{ search }}"
+                    class="form-control"
+                    placeholder="Job number, registration number, or customer"
+                    autocomplete="off">
+            </div>
+
+            <div class="col-sm-6 col-lg-2">
+                <label for="id_date_from" class="form-label">Created from</label>
+                <input
+                    type="date"
+                    name="date_from"
+                    id="id_date_from"
+                    value="{{ date_from|date:'Y-m-d' }}"
+                    class="form-control">
+            </div>
+
+            <div class="col-sm-6 col-lg-2">
+                <label for="id_date_to" class="form-label">Created to</label>
+                <input
+                    type="date"
+                    name="date_to"
+                    id="id_date_to"
+                    value="{{ date_to|date:'Y-m-d' }}"
+                    class="form-control">
+            </div>
+
+            <div class="col-lg-3 d-flex gap-2">
+
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-funnel"></i>
+                    Apply
+                </button>
+
+                {% if has_filters %}
+                    <a href="{% url 'jobcards:list' %}" class="btn btn-outline-secondary">
+                        Clear
+                    </a>
+                {% endif %}
+
+            </div>
+
+        </div>
+
+    </div>
+
+</form>
 
 {% if job_cards %}
 
-    {% if search %}
+    {% if has_filters %}
         <p class="text-muted">
-            {{ job_cards|length }} result{{ job_cards|length|pluralize }} for "{{ search }}"
+            {{ job_cards|length }} job card{{ job_cards|length|pluralize }} found
+            {% if current_status %}· Status: {% for value, label in status_choices %}{% if value == current_status %}{{ label }}{% endif %}{% endfor %}{% endif %}
+            {% if date_from or date_to %}
+                · Created
+                {% if date_from and date_to %}{{ date_from|date:"d M Y" }} to {{ date_to|date:"d M Y" }}
+                {% elif date_from %}from {{ date_from|date:"d M Y" }}
+                {% else %}up to {{ date_to|date:"d M Y" }}{% endif %}
+            {% endif %}
+            {% if search %}· "{{ search }}"{% endif %}
         </p>
     {% endif %}
 
     <div class="card shadow-sm">
 
         <div class="card-body">
+
+            <div class="table-responsive">
 
             <table class="table table-hover align-middle mb-0">
 
@@ -41,6 +140,7 @@ Job Cards
                     <tr>
                         <th>Job No.</th>
                         <th>Priority</th>
+                        <th>Status</th>
                         <th>Vehicle</th>
                         <th>Customer</th>
                         <th>Services</th>
@@ -67,19 +167,31 @@ Job Cards
                         </td>
 
                         <td>
-                            <a href="{% url 'vehicles:detail' job.vehicle.pk %}" class="text-decoration-none">
+                            {% include "components/status_badge.html" with status=job.job_status label=job.job_status_label %}
+                        </td>
+
+                        <td>
+                            {% if user.can_manage_jobs %}
+                                <a href="{% url 'vehicles:detail' job.vehicle.pk %}" class="text-decoration-none">
+                                    {{ job.vehicle.registration_number }}
+                                </a>
+                            {% else %}
                                 {{ job.vehicle.registration_number }}
-                            </a>
+                            {% endif %}
                             <br>
                             <small class="text-muted">{{ job.vehicle.make }} {{ job.vehicle.model }}</small>
                         </td>
 
                         <td>
-                            <a href="{% url 'customers:detail' job.customer.pk %}" class="text-decoration-none">
+                            {% if user.can_manage_jobs %}
+                                <a href="{% url 'customers:detail' job.customer.pk %}" class="text-decoration-none">
+                                    {{ job.customer.full_name }}
+                                </a>
+                                <br>
+                                <small class="text-muted">{{ job.customer.phone_number }}</small>
+                            {% else %}
                                 {{ job.customer.full_name }}
-                            </a>
-                            <br>
-                            <small class="text-muted">{{ job.customer.phone_number }}</small>
+                            {% endif %}
                         </td>
 
                         <td>
@@ -88,11 +200,18 @@ Job Cards
 
                         <td>{{ job.created_at|date:"d M Y" }}</td>
 
-                        <td class="text-end">
+                        <td class="text-end text-nowrap">
+
                             <a href="{% url 'jobcards:detail' job.pk %}" class="btn btn-outline-primary btn-sm">
                                 <i class="bi bi-eye"></i>
                                 View
                             </a>
+
+                            <a href="{% url 'jobcards:print' job.pk %}" target="_blank" class="btn btn-outline-secondary btn-sm">
+                                <i class="bi bi-printer"></i>
+                                Print
+                            </a>
+
                         </td>
 
                     </tr>
@@ -103,17 +222,23 @@ Job Cards
 
             </table>
 
+            </div>
+
         </div>
 
     </div>
 
-{% elif search %}
+{% elif has_filters %}
 
     <div class="alert alert-warning text-center">
 
         <h5>No matching job card found</h5>
 
-        <p class="mb-0">Try another job number, registration number, or customer.</p>
+        <p class="mb-3">Try a different status, date range, or search.</p>
+
+        <a href="{% url 'jobcards:list' %}" class="btn btn-outline-secondary btn-sm">
+            Clear filters
+        </a>
 
     </div>
 
@@ -121,13 +246,23 @@ Job Cards
 
     <div class="alert alert-info text-center">
 
-        <h5>No job cards yet</h5>
+        {% if user.is_mechanic %}
 
-        <p class="mb-3">Job cards are created from a vehicle.</p>
+            <h5>No jobs assigned to you yet</h5>
 
-        <a href="{% url 'vehicles:list' %}" class="btn btn-primary">
-            Choose a Vehicle
-        </a>
+            <p class="mb-0">Jobs appear here when a receptionist assigns a service to you.</p>
+
+        {% else %}
+
+            <h5>No job cards yet</h5>
+
+            <p class="mb-3">Job cards are created from a vehicle.</p>
+
+            <a href="{% url 'vehicles:list' %}" class="btn btn-primary">
+                Choose a Vehicle
+            </a>
+
+        {% endif %}
 
     </div>
 

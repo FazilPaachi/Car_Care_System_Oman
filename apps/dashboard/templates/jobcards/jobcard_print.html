@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Job Card {{ job_card.job_number }}</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <style>
+        @page {
+            size: A4;
+            margin: 14mm;
+        }
+
+        body {
+            background: #fff;
+            color: #000;
+            font-size: 14px;
+        }
+
+        .sheet {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 16px;
+        }
+
+        .sheet h1 {
+            font-size: 22px;
+        }
+
+        .sheet table th {
+            background: #f1f1f1 !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        .label {
+            color: #555;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+        }
+
+        .write-box {
+            border: 1px solid #999;
+            min-height: 90px;
+        }
+
+        .signature {
+            border-top: 1px solid #000;
+            padding-top: 4px;
+            margin-top: 56px;
+            text-align: center;
+        }
+
+        .section {
+            break-inside: avoid;
+        }
+
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+
+            .sheet {
+                padding: 0;
+                max-width: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="sheet">
+
+    <!-- Toolbar (not printed) -->
+    <div class="no-print d-flex justify-content-between align-items-center mb-3 pb-3 border-bottom">
+
+        <span class="text-muted">Print preview</span>
+
+        <div class="d-flex gap-2">
+
+            <button type="button" class="btn btn-dark btn-sm" onclick="window.print()">
+                Print
+            </button>
+
+            <a href="{% url 'jobcards:detail' job_card.pk %}" class="btn btn-outline-secondary btn-sm">
+                Back to job card
+            </a>
+
+        </div>
+
+    </div>
+
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom border-dark border-2">
+
+        <div>
+            <h1 class="mb-0">Garage Management System</h1>
+            <div class="text-muted">Job Card</div>
+        </div>
+
+        <div class="text-end">
+            <div class="fs-4 fw-bold">{{ job_card.job_number }}</div>
+            <div>Date: {{ job_card.created_at|date:"d M Y, H:i" }}</div>
+            <div>Status: <strong>{{ overall_status_label }}</strong></div>
+            <div>Priority: <strong>{{ job_card.get_priority_display }}</strong></div>
+        </div>
+
+    </div>
+
+    <!-- Customer and vehicle -->
+    <div class="row mb-3 section">
+
+        <div class="col-6">
+
+            <div class="label mb-1">Customer</div>
+
+            <div class="fw-bold">{{ job_card.customer.full_name }}</div>
+            <div>{{ job_card.customer.phone_number }}</div>
+
+        </div>
+
+        <div class="col-6">
+
+            <div class="label mb-1">Vehicle</div>
+
+            <div class="fw-bold">{{ job_card.vehicle.registration_number }}</div>
+
+            <div>
+                {{ job_card.vehicle.make }} {{ job_card.vehicle.model }}{% if job_card.vehicle.variant %} {{ job_card.vehicle.variant }}{% endif %}
+            </div>
+
+            <div class="text-muted">
+                {% if job_card.vehicle.manufacture_year %}{{ job_card.vehicle.manufacture_year }}{% endif %}
+                {% if job_card.vehicle.color %}· {{ job_card.vehicle.color }}{% endif %}
+                {% if job_card.vehicle.get_fuel_type_display %}· {{ job_card.vehicle.get_fuel_type_display }}{% endif %}
+                {% if job_card.vehicle.get_transmission_display %}· {{ job_card.vehicle.get_transmission_display }}{% endif %}
+            </div>
+
+            {% if job_card.vehicle.odometer_reading is not None %}
+                <div>Odometer: {{ job_card.vehicle.odometer_reading }} km</div>
+            {% endif %}
+
+        </div>
+
+    </div>
+
+    <!-- Customer complaints / remarks -->
+    <div class="mb-3 section">
+
+        <div class="label mb-1">Customer complaints / remarks</div>
+
+        <div class="border p-2">
+            {{ job_card.remarks|default:"—"|linebreaksbr }}
+        </div>
+
+    </div>
+
+    <!-- Services -->
+    <div class="mb-3 section">
+
+        <div class="label mb-1">Services</div>
+
+        <table class="table table-bordered align-middle mb-0">
+
+            <thead>
+
+                <tr>
+                    <th style="width: 40px;">#</th>
+                    <th>Service</th>
+                    <th>Mechanic</th>
+                    <th>Est. time</th>
+                    <th>Status</th>
+                </tr>
+
+            </thead>
+
+            <tbody>
+
+            {% for line in lines %}
+
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td>
+                        {{ line.service.name }}
+                        {% if line.remarks %}
+                            <br><small class="text-muted">Note: {{ line.remarks }}</small>
+                        {% endif %}
+                    </td>
+                    <td>{{ line.technician|default:"Not assigned" }}</td>
+                    <td>{{ line.service.estimated_duration }} min</td>
+                    <td>{{ line.get_status_display }}</td>
+                </tr>
+
+            {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    <!-- Space for the workshop -->
+    <div class="row mb-3 section">
+
+        <div class="col-6">
+            <div class="label mb-1">Parts used</div>
+            <div class="write-box"></div>
+        </div>
+
+        <div class="col-6">
+            <div class="label mb-1">Workshop notes</div>
+            <div class="write-box"></div>
+        </div>
+
+    </div>
+
+    <!-- Signatures -->
+    <div class="row section">
+
+        <div class="col-4">
+            <div class="signature">Customer</div>
+        </div>
+
+        <div class="col-4">
+            <div class="signature">Mechanic</div>
+        </div>
+
+        <div class="col-4">
+            <div class="signature">Authorised by</div>
+        </div>
+
+    </div>
+
+    <div class="text-muted text-center mt-4" style="font-size: 12px;">
+        Printed {% now "d M Y, H:i" %}
+    </div>
+
+</div>
+
+<script>
+    window.addEventListener("load", function () {
+        window.print();
+    });
+</script>
+
+</body>
+</html>

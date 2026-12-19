@@ -1,27 +1,46 @@
 from django.contrib import messages
-from django.shortcuts import get_object_or_404
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Exists, OuterRef, Prefetch
+from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
+from django.utils.functional import cached_property
+from django.views import View
 from django.views.generic import DetailView, FormView, ListView
 
+from apps.accounts.mixins import StaffRequiredMixin
 from apps.vehicles.models import Vehicle
 
-from .forms import JobCardForm
-from .models import JobCard
-from .services import create_job_card
-from .selectors import get_job_cards
+from .forms import (
+    AssignMechanicForm,
+    JobCardEditForm,
+    JobCardFilterForm,
+    JobCardForm,
+    StatusForm,
+)
 
+from .choices import JobCardStatus
+from .models import JobCard, JobCardService
+from .selectors import get_job_cards, get_mechanics
+from .services import (
+    allowed_statuses,
+    assign_technician,
+    change_status,
+    create_job_card,
+    overall_status,
+    update_job_card,
+)
 
-class JobCardCreateView(FormView):
+class JobCardCreateView(StaffRequiredMixin, FormView):
     form_class = JobCardForm
     template_name = "jobcards/jobcard_form.html"
 
-    def dispatch(self, request, *args, **kwargs):
-        self.vehicle = get_object_or_404(
+    @cached_property
+    def vehicle(self):
+        return get_object_or_404(
             Vehicle.objects.select_related("customer"),
-            pk=kwargs["vehicle_pk"],
+            pk=self.kwargs["vehicle_pk"],
             is_active=True,
         )
-        return super().dispatch(request, *args, **kwargs)
 
     def form_valid(self, form):
         self.job_card = create_job_card(
@@ -48,30 +67,255 @@ class JobCardCreateView(FormView):
         return reverse("jobcards:detail", kwargs={"pk": self.job_card.pk})
 
 
+class JobCardEditView(StaffRequiredMixin, FormView):
+    form_class = JobCardEditForm
+    template_name = "jobcards/jobcard_form.html"
+
+    @cached_property
+    def job_card(self):
+        return get_object_or_404(
+            JobCard.objects.select_related(
+                "customer",
+                "vehicle",
+            ).prefetch_related("services__service"),
+            pk=self.kwargs["pk"],
+            is_active=True,
+        )
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["job_card"] = self.job_card
+        return kwargs
+
+    def form_valid(self, form):
+        try:
+            update_job_card(
+                job_card=self.job_card,
+                services=form.cleaned_data["services"],
+                priority=form.cleaned_data["priority"],
+                remarks=form.cleaned_data["remarks"],
+            )
+        except ValidationError as error:
+            form.add_error("services", error)
+            return self.form_invalid(form)
+
+        messages.success(
+            self.request,
+            f"Job card {self.job_card.job_number} updated.",
+        )
+
+        return super().form_valid(form)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["job_card"] = self.job_card
+        context["vehicle"] = self.job_card.vehicle
+        context["customer"] = self.job_card.customer
+        return context
+
+    def get_success_url(self):
+        return reverse("jobcards:detail", kwargs={"pk": self.job_card.pk})
+
+
 class JobCardDetailView(DetailView):
     model = JobCard
     template_name = "jobcards/jobcard_detail.html"
     context_object_name = "job_card"
 
     def get_queryset(self):
-        return JobCard.objects.select_related(
-            "customer",
-            "vehicle",
-        ).prefetch_related(
-            "services__service",
-            "services__technician",
+        queryset = (
+            JobCard.objects.filter(is_active=True)
+            .select_related("customer", "vehicle")
+            .prefetch_related(
+                Prefetch(
+                    "services",
+                    queryset=JobCardService.objects.select_related(
+                        "service",
+                        "technician",
+                    ).order_by("created_at"),
+                )
+            )
         )
-        
-        
+
+        user = self.request.user
+
+        # A mechanic can only open job cards they have work on.
+        if user.is_mechanic:
+            queryset = queryset.filter(
+                Exists(
+                    JobCardService.objects.filter(
+                        job_card=OuterRef("pk"),
+                        technician=user,
+                    )
+                )
+            )
+
+        return queryset
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        user = self.request.user
+
+        lines = list(self.object.services.all())
+
+        # Mechanics only see the services assigned to them.
+        if user.is_mechanic:
+            lines = [line for line in lines if line.technician_id == user.pk]
+
+        for line in lines:
+            # Overall status is based on the whole job card, even when a mechanic
+            # only sees their own lines.
+            all_statuses = [line.status for line in self.object.services.all()]
+            status = overall_status(all_statuses)
+
+            context["lines"] = lines
+            context["overall_status"] = status
+            context["overall_status_label"] = JobCardStatus(status).label
+            context["can_manage"] = user.can_manage_jobs
+            context["technicians"] = get_mechanics() if user.can_manage_jobs else []
+
+            return context
+
+
 class JobCardListView(ListView):
     model = JobCard
     template_name = "jobcards/jobcard_list.html"
     context_object_name = "job_cards"
 
+    @cached_property
+    def filter_form(self):
+        return JobCardFilterForm(self.request.GET)
+
     def get_queryset(self):
-        return get_job_cards(self.request.GET.get("search", ""))
+        form = self.filter_form
+        form.is_valid()
+
+        # cleaned_data holds the fields that passed validation. If the date
+        # range is back to front (error on the whole form), ignore both dates.
+        data = form.cleaned_data
+        range_error = bool(form.non_field_errors())
+
+        return get_job_cards(
+            search=data.get("search", ""),
+            user=self.request.user,
+            status=data.get("status", ""),
+            date_from=None if range_error else data.get("date_from"),
+            date_to=None if range_error else data.get("date_to"),
+        )
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["search"] = self.request.GET.get("search", "").strip()
+
+        form = self.filter_form
+        data = form.cleaned_data
+
+        for job in context["job_cards"]:
+            job.job_status_label = JobCardStatus(job.job_status).label
+
+        context["filter_form"] = form
+        context["search"] = (data.get("search") or "").strip()
+        context["current_status"] = data.get("status", "")
+        context["status_choices"] = JobCardStatus.choices
+        context["date_from"] = data.get("date_from")
+        context["date_to"] = data.get("date_to")
+        context["has_filters"] = bool(
+            context["search"]
+            or context["current_status"]
+            or data.get("date_from")
+            or data.get("date_to")
+        )
+
         return context
+
+
+class JobCardPrintView(JobCardDetailView):
+    """
+    A print-friendly copy of the job card. Uses the same access rules as the
+    detail page: mechanics can only print job cards they have work on, and
+    only see their own services.
+    """
+
+    template_name = "jobcards/jobcard_print.html"
+
+
+class AssignMechanicView(StaffRequiredMixin, View):
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        line = get_object_or_404(
+            JobCardService.objects.select_related(
+                "job_card",
+                "service",
+                "technician",
+            ),
+            pk=pk,
+            job_card__is_active=True,
+        )
+
+        form = AssignMechanicForm(request.POST)
+
+        if form.is_valid():
+            technician = form.cleaned_data["technician"]
+
+            try:
+                assign_technician(line, technician)
+            except ValidationError as error:
+                messages.error(request, " ".join(error.messages))
+            else:
+                if technician:
+                    messages.success(
+                        request,
+                        f"{line.service.name}: assigned to {technician}.",
+                    )
+                else:
+                    messages.success(
+                        request,
+                        f"{line.service.name}: mechanic removed.",
+                    )
+        else:
+            messages.error(request, "Choose a valid mechanic.")
+
+        return redirect("jobcards:detail", pk=line.job_card_id)
+
+
+class UpdateStatusView(View):
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        line = get_object_or_404(
+            JobCardService.objects.select_related(
+                "job_card",
+                "service",
+                "technician",
+            ),
+            pk=pk,
+            job_card__is_active=True,
+        )
+
+        user = request.user
+
+        # Mechanics may only update their own services.
+        if not user.can_manage_jobs and line.technician_id != user.pk:
+            raise PermissionDenied
+
+        form = StatusForm(request.POST)
+
+        if form.is_valid():
+            try:
+                change_status(
+                    line,
+                    form.cleaned_data["status"],
+                    user,
+                    form.cleaned_data["note"],
+                )
+            except ValidationError as error:
+                messages.error(request, " ".join(error.messages))
+            else:
+                messages.success(
+                    request,
+                    f"{line.service.name}: marked {line.get_status_display()}.",
+                )
+        else:
+            messages.error(request, "Choose a valid status.")
+
+        return redirect("jobcards:detail", pk=line.job_card_id)

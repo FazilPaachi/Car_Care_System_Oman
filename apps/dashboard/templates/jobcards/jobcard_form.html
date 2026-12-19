@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}
-New Job Card
+{% if job_card %}Edit {{ job_card.job_number }}{% else %}New Job Card{% endif %}
 {% endblock %}
 
 {% block content %}
@@ -11,7 +11,11 @@ New Job Card
     <div class="card-header">
 
         <h3 class="mb-0">
-            New Job Card
+            {% if job_card %}
+                Edit Job Card {{ job_card.job_number }}
+            {% else %}
+                New Job Card
+            {% endif %}
         </h3>
 
         <small class="text-muted">
@@ -59,6 +63,12 @@ New Job Card
 
                 {% endfor %}
 
+                {% if job_card %}
+                    <div class="form-text">
+                        Services where work has already started can't be removed.
+                    </div>
+                {% endif %}
+
                 {% for error in form.services.errors %}
                     <div class="text-danger">{{ error }}</div>
                 {% endfor %}
@@ -77,12 +87,18 @@ New Job Card
 
             <div class="d-flex justify-content-end gap-2">
 
-                <a href="{% url 'vehicles:detail' vehicle.pk %}" class="btn btn-secondary">
-                    Cancel
-                </a>
+                {% if job_card %}
+                    <a href="{% url 'jobcards:detail' job_card.pk %}" class="btn btn-secondary">
+                        Cancel
+                    </a>
+                {% else %}
+                    <a href="{% url 'vehicles:detail' vehicle.pk %}" class="btn btn-secondary">
+                        Cancel
+                    </a>
+                {% endif %}
 
                 <button class="btn btn-success" type="submit">
-                    Create Job Card
+                    {% if job_card %}Save Changes{% else %}Create Job Card{% endif %}
                 </button>
 
             </div>

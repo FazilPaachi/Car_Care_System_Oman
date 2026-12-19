@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+
+{% block title %}Staff Accounts{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+
+    <div>
+        <h2 class="mb-0">Staff Accounts</h2>
+        <small class="text-muted">
+            <a href="{% url 'accounts:settings' %}" class="text-decoration-none">← Settings</a>
+        </small>
+    </div>
+
+    <a href="{% url 'accounts:user_create' %}" class="btn btn-success">
+        <i class="bi bi-person-plus"></i>
+        Add User
+    </a>
+
+</div>
+
+<div class="card shadow-sm">
+
+    <div class="card-body">
+
+        <div class="table-responsive">
+
+        <table class="table table-hover align-middle mb-0">
+
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Username</th>
+                    <th>Role</th>
+                    <th>Phone</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+            {% for person in users %}
+
+                <tr {% if not person.is_active %}class="text-muted"{% endif %}>
+
+                    <td>
+                        {{ person.get_full_name|default:"—" }}
+                        {% if person == user %}<span class="badge bg-info text-dark">You</span>{% endif %}
+                    </td>
+
+                    <td>{{ person.username }}</td>
+
+                    <td>
+                        {% if person.is_superuser %}
+                            {{ person.get_role_display }} <span class="badge bg-dark">Superuser</span>
+                        {% else %}
+                            {{ person.get_role_display }}
+                        {% endif %}
+                    </td>
+
+                    <td>{{ person.phone_number|default:"—" }}</td>
+
+                    <td>
+                        {% if person.is_active %}
+                            <span class="badge bg-success">Active</span>
+                        {% else %}
+                            <span class="badge bg-secondary">Inactive</span>
+                        {% endif %}
+                    </td>
+
+                    <td class="text-end text-nowrap">
+
+                        {% if person.editable %}
+
+                            <a href="{% url 'accounts:user_edit' person.pk %}" class="btn btn-outline-primary btn-sm">
+                                <i class="bi bi-pencil"></i>
+                                Edit
+                            </a>
+
+                            {% if person != user %}
+                                <a href="{% url 'accounts:user_set_password' person.pk %}" class="btn btn-outline-secondary btn-sm">
+                                    <i class="bi bi-key"></i>
+                                    Password
+                                </a>
+                            {% endif %}
+
+                        {% else %}
+                            <span class="text-muted small">No access</span>
+                        {% endif %}
+
+                    </td>
+
+                </tr>
+
+            {% endfor %}
+
+            </tbody>
+
+        </table>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

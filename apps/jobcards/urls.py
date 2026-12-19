@@ -1,15 +1,35 @@
 from django.urls import path
 
-from .views import JobCardCreateView, JobCardDetailView, JobCardListView
+from .views import (
+    AssignMechanicView,
+    JobCardCreateView,
+    JobCardDetailView,
+    JobCardEditView,
+    JobCardListView,
+    JobCardPrintView,
+    UpdateStatusView,
+)
 
 app_name = "jobcards"
 
 urlpatterns = [
     path("", JobCardListView.as_view(), name="list"),
     path("<uuid:pk>/", JobCardDetailView.as_view(), name="detail"),
+    path("<uuid:pk>/edit/", JobCardEditView.as_view(), name="edit"),
+    path("<uuid:pk>/print/", JobCardPrintView.as_view(), name="print"),
     path(
         "vehicle/<uuid:vehicle_pk>/new/",
         JobCardCreateView.as_view(),
         name="create",
+    ),
+    path(
+        "service/<uuid:pk>/assign/",
+        AssignMechanicView.as_view(),
+        name="assign",
+    ),
+    path(
+        "service/<uuid:pk>/status/",
+        UpdateStatusView.as_view(),
+        name="update_status",
     ),
 ]

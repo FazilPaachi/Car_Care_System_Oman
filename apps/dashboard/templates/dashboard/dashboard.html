@@ -12,6 +12,8 @@ Dashboard
         Reception Dashboard
     </h2>
 
+    {% if user.can_manage_jobs %}
+
     <div class="d-flex gap-2">
 
         <a href="{% url 'customers:list' %}" class="btn btn-outline-primary">
@@ -25,6 +27,8 @@ Dashboard
         </a>
 
     </div>
+
+    {% endif %}
 
 </div>
 <div class="row g-3">

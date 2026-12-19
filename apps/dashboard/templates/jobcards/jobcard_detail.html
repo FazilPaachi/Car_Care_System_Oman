@@ -10,7 +10,10 @@
 
     <div>
 
-        <h2 class="mb-0">{{ job_card.job_number }}</h2>
+        <h2 class="mb-0">
+            {{ job_card.job_number }}
+            {% include "components/status_badge.html" with status=overall_status label=overall_status_label %}
+        </h2>
 
         <span class="text-muted">
             Created {{ job_card.created_at|date:"d M Y, H:i" }}
@@ -18,16 +21,41 @@
 
     </div>
 
-    <a href="{% url 'vehicles:detail' job_card.vehicle.pk %}" class="btn btn-outline-secondary">
-        <i class="bi bi-arrow-left"></i>
-        Back to Vehicle
-    </a>
+    <div class="d-flex gap-2">
+
+        <a href="{% url 'jobcards:print' job_card.pk %}" target="_blank" class="btn btn-outline-dark">
+            <i class="bi bi-printer"></i>
+            Print
+        </a>
+
+        {% if can_manage %}
+
+        <a href="{% url 'vehicles:detail' job_card.vehicle.pk %}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i>
+            Back to Vehicle
+        </a>
+
+        <a href="{% url 'jobcards:edit' job_card.pk %}" class="btn btn-primary">
+            <i class="bi bi-pencil-square"></i>
+            Edit Job Card
+        </a>
+
+        {% else %}
+
+        <a href="{% url 'jobcards:list' %}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i>
+            Back to My Jobs
+        </a>
+
+        {% endif %}
+
+    </div>
 
 </div>
 
 <div class="row">
 
-    <div class="col-lg-4">
+    <div class="col-lg-3">
 
         <div class="card shadow-sm mb-3">
 
@@ -43,9 +71,11 @@
                     📞 {{ job_card.customer.phone_number }}
                 </p>
 
+                {% if can_manage %}
                 <a href="{% url 'customers:detail' job_card.customer.pk %}" class="btn btn-outline-primary btn-sm">
                     View Profile
                 </a>
+                {% endif %}
 
             </div>
 
@@ -65,9 +95,11 @@
                     {{ job_card.vehicle.make }} {{ job_card.vehicle.model }}
                 </p>
 
+                {% if can_manage %}
                 <a href="{% url 'vehicles:detail' job_card.vehicle.pk %}" class="btn btn-outline-primary btn-sm">
                     View Vehicle
                 </a>
+                {% endif %}
 
             </div>
 
@@ -75,7 +107,7 @@
 
     </div>
 
-    <div class="col-lg-8">
+    <div class="col-lg-9">
 
         <div class="card shadow-sm mb-3">
 
@@ -87,16 +119,7 @@
 
                 <p>
                     <strong>Priority</strong><br>
-
-                    {% if job_card.priority == "URGENT" %}
-                        <span class="badge bg-danger">{{ job_card.get_priority_display }}</span>
-                    {% elif job_card.priority == "HIGH" %}
-                        <span class="badge bg-warning text-dark">{{ job_card.get_priority_display }}</span>
-                    {% elif job_card.priority == "LOW" %}
-                        <span class="badge bg-secondary">{{ job_card.get_priority_display }}</span>
-                    {% else %}
-                        <span class="badge bg-primary">{{ job_card.get_priority_display }}</span>
-                    {% endif %}
+                    {% include "components/priority_badge.html" with priority=job_card.priority label=job_card.get_priority_display %}
                 </p>
 
                 <p class="mb-0">
@@ -111,59 +134,132 @@
         <div class="card shadow-sm">
 
             <div class="card-header">
-                Services
+                {% if can_manage %}Services{% else %}My Services{% endif %}
             </div>
 
             <div class="card-body">
 
-                <table class="table table-hover mb-0">
+                <div class="table-responsive">
 
-                    <thead>
+                    <table class="table align-middle mb-0">
 
-                        <tr>
-                            <th>Service</th>
-                            <th>Est. Duration</th>
-                            <th>Mechanic</th>
-                            <th>Status</th>
-                        </tr>
+                        <thead>
 
-                    </thead>
+                            <tr>
+                                <th>Service</th>
+                                <th>Mechanic</th>
+                                <th>Status</th>
+                                <th>Update Status</th>
+                            </tr>
 
-                    <tbody>
+                        </thead>
 
-                    {% for line in job_card.services.all %}
+                        <tbody>
 
-                        <tr>
+                            {% for line in lines %}
 
-                            <td>{{ line.service.name }}</td>
+                            <tr>
 
-                            <td>{{ line.service.estimated_duration }} min</td>
+                                <td>
 
-                            <td>{{ line.technician|default:"Not assigned" }}</td>
+                                    <strong>{{ line.service.name }}</strong><br>
+                                    <small class="text-muted">{{ line.service.estimated_duration }} min</small>
 
-                            <td>
+                                    {% if line.remarks %}
+                                    <br><small class="text-muted">Note: {{ line.remarks }}</small>
+                                    {% endif %}
 
-                                {% if line.status == "COMPLETED" %}
-                                    <span class="badge bg-success">{{ line.get_status_display }}</span>
-                                {% elif line.status == "IN_PROGRESS" %}
-                                    <span class="badge bg-primary">{{ line.get_status_display }}</span>
-                                {% elif line.status == "WAITING_FOR_PARTS" %}
-                                    <span class="badge bg-warning text-dark">{{ line.get_status_display }}</span>
-                                {% elif line.status == "CANCELLED" %}
-                                    <span class="badge bg-danger">{{ line.get_status_display }}</span>
-                                {% else %}
-                                    <span class="badge bg-secondary">{{ line.get_status_display }}</span>
-                                {% endif %}
+                                </td>
 
-                            </td>
+                                <td>
 
-                        </tr>
+                                    {% if can_manage and line.status != "COMPLETED" and line.status != "CANCELLED" %}
 
-                    {% endfor %}
+                                    <form method="post" action="{% url 'jobcards:assign' line.pk %}"
+                                        class="d-flex gap-1">
 
-                    </tbody>
+                                        {% csrf_token %}
 
-                </table>
+                                        <select name="technician" class="form-select form-select-sm">
+                                            <option value="">— Unassigned —</option>
+                                            {% for tech in technicians %}
+                                            {% if tech.pk == line.technician_id %}
+                                            <option value="{{ tech.pk }}" selected>{{ tech }}</option>
+                                            {% else %}
+                                            <option value="{{ tech.pk }}">{{ tech }}</option>
+                                            {% endif %}
+                                            {% endfor %}
+                                        </select>
+
+                                        <button type="submit" class="btn btn-outline-primary btn-sm">
+                                            Assign
+                                        </button>
+
+                                    </form>
+
+                                    {% else %}
+
+                                    {{ line.technician|default:"Not assigned" }}
+
+                                    {% endif %}
+
+                                </td>
+
+                                <td>
+
+                                    {% include "components/status_badge.html" with status=line.status label=line.get_status_display %}
+
+                                    {% if line.started_at %}
+                                    <br><small class="text-muted">Started {{ line.started_at|date:"d M, H:i" }}</small>
+                                    {% endif %}
+
+                                    {% if line.completed_at %}
+                                    <br><small class="text-muted">Done {{ line.completed_at|date:"d M, H:i" }}</small>
+                                    {% endif %}
+
+                                </td>
+
+                                <td>
+
+                                    {% if line.status_options %}
+
+                                    <form method="post" action="{% url 'jobcards:update_status' line.pk %}"
+                                        class="d-flex gap-1">
+
+                                        {% csrf_token %}
+
+                                        <select name="status" class="form-select form-select-sm">
+                                            {% for value, label in line.status_options %}
+                                            <option value="{{ value }}">{{ label }}</option>
+                                            {% endfor %}
+                                        </select>
+
+                                        <input type="text" name="note" maxlength="500"
+                                            class="form-control form-control-sm" placeholder="Note (optional)">
+
+                                        <button type="submit" class="btn btn-success btn-sm">
+                                            Update
+                                        </button>
+
+                                    </form>
+
+                                    {% else %}
+
+                                    <span class="text-muted">—</span>
+
+                                    {% endif %}
+
+                                </td>
+
+                            </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
 
             </div>
 

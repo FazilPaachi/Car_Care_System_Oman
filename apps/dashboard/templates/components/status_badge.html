@@ -1,0 +1,13 @@
+{% if status == "COMPLETED" %}
+    <span class="badge bg-success">{{ label }}</span>
+{% elif status == "IN_PROGRESS" %}
+    <span class="badge bg-primary">{{ label }}</span>
+{% elif status == "WAITING_FOR_PARTS" %}
+    <span class="badge bg-warning text-dark">{{ label }}</span>
+{% elif status == "CANCELLED" %}
+    <span class="badge bg-danger">{{ label }}</span>
+{% elif status == "NOT_STARTED" %}
+    <span class="badge bg-info text-dark">{{ label }}</span>
+{% else %}
+    <span class="badge bg-secondary">{{ label }}</span>
+{% endif %}

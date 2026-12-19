@@ -7,9 +7,11 @@
             Dashboard
         </a>
 
+        {% if user.can_manage_jobs %}
+
         <a href="{% url 'customers:list' %}" class="list-group-item list-group-item-action">
-        <i class="bi bi-people"></i>
-        Customer
+            <i class="bi bi-people"></i>
+            Customer
         </a>
 
         <a href="{% url 'vehicles:list' %}" class="list-group-item list-group-item-action">
@@ -17,17 +19,23 @@
             Vehicles
         </a>
 
+        {% endif %}
+
         <a href="{% url 'jobcards:list' %}" class="list-group-item list-group-item-action">
             <i class="bi bi-clipboard-check"></i>
-            Job Cards
+            {% if user.is_mechanic %}My Jobs{% else %}Job Cards{% endif %}
         </a>
+
+        {% if user.can_manage_jobs %}
 
         <a href="{% url 'services:list' %}" class="list-group-item list-group-item-action">
             <i class="bi bi-wrench-adjustable"></i>
             Services
         </a>
 
-        <a href="#" class="list-group-item list-group-item-action">
+        {% endif %}
+
+        <a href="{% url 'accounts:settings' %}" class="list-group-item list-group-item-action">
             <i class="bi bi-gear"></i>
             Settings
         </a>
