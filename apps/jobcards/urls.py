@@ -8,12 +8,14 @@ from .views import (
     JobCardListView,
     JobCardPrintView,
     UpdateStatusView,
+    MyWorkView,
 )
 
 app_name = "jobcards"
 
 urlpatterns = [
     path("", JobCardListView.as_view(), name="list"),
+    path("my-work/", MyWorkView.as_view(), name="my_work"),
     path("<uuid:pk>/", JobCardDetailView.as_view(), name="detail"),
     path("<uuid:pk>/edit/", JobCardEditView.as_view(), name="edit"),
     path("<uuid:pk>/print/", JobCardPrintView.as_view(), name="print"),

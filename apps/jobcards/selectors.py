@@ -144,3 +144,76 @@ def get_job_cards(
         )
 
     return queryset
+
+
+# Statuses that still need a mechanic's attention.
+ACTIVE_WORK_STATUSES = [
+    JobStatus.NOT_STARTED,
+    JobStatus.IN_PROGRESS,
+    JobStatus.WAITING_FOR_PARTS,
+]
+
+
+def get_my_work(user, status=""):
+    """
+    The individual services assigned to `user`, most urgent job first.
+
+    status:
+      ""     - work still to do (Not Started, In Progress, Waiting for Parts)
+      "ALL"  - everything assigned to them
+      other  - one JobStatus value
+    """
+    queryset = (
+        JobCardService.objects.filter(
+            technician=user,
+            job_card__is_active=True,
+        )
+        .select_related(
+            "job_card",
+            "job_card__vehicle",
+            "job_card__customer",
+            "service",
+        )
+        .annotate(
+            priority_rank=Case(
+                When(job_card__priority=Priority.URGENT, then=0),
+                When(job_card__priority=Priority.HIGH, then=1),
+                When(job_card__priority=Priority.NORMAL, then=2),
+                When(job_card__priority=Priority.LOW, then=3),
+                default=4,
+                output_field=IntegerField(),
+            )
+        )
+        .order_by("priority_rank", "job_card__created_at", "created_at")
+    )
+
+    if status == "ALL":
+        return queryset
+
+    if status in JobStatus.values:
+        return queryset.filter(status=status)
+
+    return queryset.filter(status__in=ACTIVE_WORK_STATUSES)
+
+
+def get_my_work_counts(user):
+    """How many services are assigned to `user`, per tab on the My Work page."""
+    lines = JobCardService.objects.filter(
+        technician=user,
+        job_card__is_active=True,
+    )
+
+    counts = {
+        "": lines.filter(status__in=ACTIVE_WORK_STATUSES).count(),
+        "ALL": lines.count(),
+    }
+
+    for value in (
+        JobStatus.NOT_STARTED,
+        JobStatus.IN_PROGRESS,
+        JobStatus.WAITING_FOR_PARTS,
+        JobStatus.COMPLETED,
+    ):
+        counts[value.value] = lines.filter(status=value).count()
+
+    return counts

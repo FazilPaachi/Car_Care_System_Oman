@@ -21,6 +21,15 @@
 
         {% endif %}
 
+        {% if user.is_mechanic %}
+
+        <a href="{% url 'jobcards:my_work' %}" class="list-group-item list-group-item-action">
+            <i class="bi bi-list-check"></i>
+            My Work
+        </a>
+
+        {% endif %}
+
         <a href="{% url 'jobcards:list' %}" class="list-group-item list-group-item-action">
             <i class="bi bi-clipboard-check"></i>
             {% if user.is_mechanic %}My Jobs{% else %}Job Cards{% endif %}

@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+
+{% block title %}My Work{% endblock %}
+
+{% block content %}
+
+<div class="mb-4">
+    <h2 class="mb-0">My Work</h2>
+    <small class="text-muted">Services assigned to you. Most urgent first.</small>
+</div>
+
+<ul class="nav nav-pills mb-4">
+
+    {% for value, label, count in tabs %}
+        <li class="nav-item">
+            <a class="nav-link {% if current_status == value %}active{% endif %}"
+               href="{% if value %}?status={{ value }}{% else %}{% url 'jobcards:my_work' %}{% endif %}">
+                {{ label }}
+                <span class="badge {% if current_status == value %}bg-light text-dark{% else %}bg-secondary{% endif %}">{{ count }}</span>
+            </a>
+        </li>
+    {% endfor %}
+
+</ul>
+
+{% if lines %}
+
+    <div class="card shadow-sm">
+
+        <div class="card-body">
+
+            <div class="table-responsive">
+
+            <table class="table table-hover align-middle mb-0">
+
+                <thead>
+                    <tr>
+                        <th>Job No.</th>
+                        <th>Priority</th>
+                        <th>Service</th>
+                        <th>Vehicle</th>
+                        <th>Status</th>
+                        <th>Update</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                {% for line in lines %}
+
+                    <tr>
+
+                        <td>
+                            <a href="{% url 'jobcards:detail' line.job_card.pk %}" class="fw-semibold text-decoration-none">
+                                {{ line.job_card.job_number }}
+                            </a>
+                            <br>
+                            <small class="text-muted">{{ line.job_card.created_at|date:"d M Y" }}</small>
+                        </td>
+
+                        <td>
+                            {% include "components/priority_badge.html" with priority=line.job_card.priority label=line.job_card.get_priority_display %}
+                        </td>
+
+                        <td>
+                            <strong>{{ line.service.name }}</strong>
+                            <br>
+                            <small class="text-muted">{{ line.service.estimated_duration }} min</small>
+                            {% if line.remarks %}
+                                <br><small class="text-muted">Note: {{ line.remarks }}</small>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {{ line.job_card.vehicle.registration_number }}
+                            <br>
+                            <small class="text-muted">{{ line.job_card.vehicle.make }} {{ line.job_card.vehicle.model }}</small>
+                        </td>
+
+                        <td>
+                            {% include "components/status_badge.html" with status=line.status label=line.get_status_display %}
+                        </td>
+
+                        <td>
+
+                            {% if line.status_options %}
+
+                                <form method="post" action="{% url 'jobcards:update_status' line.pk %}" class="d-flex gap-1">
+
+                                    {% csrf_token %}
+
+                                    <input type="hidden" name="next" value="{{ next_url }}">
+
+                                    <select name="status" class="form-select form-select-sm">
+                                        {% for value, label in line.status_options %}
+                                            <option value="{{ value }}">{{ label }}</option>
+                                        {% endfor %}
+                                    </select>
+
+                                    <button type="submit" class="btn btn-success btn-sm">
+                                        Update
+                                    </button>
+
+                                </form>
+
+                            {% else %}
+
+                                <span class="text-muted">—</span>
+
+                            {% endif %}
+
+                        </td>
+
+                    </tr>
+
+                {% endfor %}
+
+                </tbody>
+
+            </table>
+
+            </div>
+
+        </div>
+
+    </div>
+
+{% elif current_status == "" %}
+
+    <div class="alert alert-info text-center">
+        <h5>Nothing to do right now</h5>
+        <p class="mb-0">New work appears here when a receptionist assigns a service to you.</p>
+    </div>
+
+{% else %}
+
+    <div class="alert alert-warning text-center mb-0">
+        No services with this status.
+    </div>
+
+{% endif %}
+
+{% endblock %}
