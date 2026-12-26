@@ -1,12 +1,14 @@
 from django import forms
 
+from apps.core.constants import normalize_registration
+from apps.core.forms import INPUT_CLASS, SELECT_CLASS
+
 from .models import Vehicle
 
 
 class VehicleForm(forms.ModelForm):
     class Meta:
         model = Vehicle
-
         exclude = (
             "id",
             "customer",
@@ -18,80 +20,39 @@ class VehicleForm(forms.ModelForm):
         widgets = {
             "registration_number": forms.TextInput(
                 attrs={
-                    "class": "form-control",
+                    "class": INPUT_CLASS,
                     "placeholder": "KL09AB1234",
                     "autocomplete": "off",
                 }
             ),
             "make": forms.TextInput(
-                attrs={
-                    "class": "form-control",
-                    "placeholder": "Toyota",
-                }
+                attrs={"class": INPUT_CLASS, "placeholder": "Toyota"}
             ),
             "model": forms.TextInput(
-                attrs={
-                    "class": "form-control",
-                    "placeholder": "Corolla",
-                }
+                attrs={"class": INPUT_CLASS, "placeholder": "Corolla"}
             ),
             "variant": forms.TextInput(
-                attrs={
-                    "class": "form-control",
-                    "placeholder": "VX",
-                }
+                attrs={"class": INPUT_CLASS, "placeholder": "VX (optional)"}
             ),
             "manufacture_year": forms.NumberInput(
-                attrs={
-                    "class": "form-control",
-                    "placeholder": "2022",
-                }
+                attrs={"class": INPUT_CLASS, "placeholder": "2022"}
             ),
-            "category": forms.Select(
-                attrs={
-                    "class": "form-select",
-                }
-            ),
-            "fuel_type": forms.Select(
-                attrs={
-                    "class": "form-select",
-                }
-            ),
-            "transmission": forms.Select(
-                attrs={
-                    "class": "form-select",
-                }
-            ),
+            "category": forms.Select(attrs={"class": SELECT_CLASS}),
+            "fuel_type": forms.Select(attrs={"class": SELECT_CLASS}),
+            "transmission": forms.Select(attrs={"class": SELECT_CLASS}),
             "color": forms.TextInput(
-                attrs={
-                    "class": "form-control",
-                    "placeholder": "White",
-                }
+                attrs={"class": INPUT_CLASS, "placeholder": "Pearl White"}
             ),
             "odometer_reading": forms.NumberInput(
-                attrs={
-                    "class": "form-control",
-                    "placeholder": "45000",
-                }
+                attrs={"class": INPUT_CLASS, "placeholder": "45000"}
             ),
             "engine_number": forms.TextInput(
-                attrs={
-                    "class": "form-control",
-                }
+                attrs={"class": INPUT_CLASS, "placeholder": "Optional"}
             ),
             "chassis_number": forms.TextInput(
-                attrs={
-                    "class": "form-control",
-                }
+                attrs={"class": INPUT_CLASS, "placeholder": "Optional"}
             ),
         }
 
     def clean_registration_number(self):
-        registration = (
-            self.cleaned_data["registration_number"]
-            .replace(" ", "")
-            .strip()
-            .upper()
-        )
-
-        return registration
+        return normalize_registration(self.cleaned_data["registration_number"])

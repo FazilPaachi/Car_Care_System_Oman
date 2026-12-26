@@ -1,6 +1,9 @@
 from django import forms
 
-from .models import Customer
+from apps.core.constants import normalize_phone
+from apps.core.forms import INPUT_CLASS, TEXTAREA_CLASS
+
+from .models import Customer, phone_validator
 
 
 class CustomerForm(forms.ModelForm):
@@ -16,46 +19,36 @@ class CustomerForm(forms.ModelForm):
         widgets = {
             "full_name": forms.TextInput(
                 attrs={
-                    "class": "form-control",
-                    "placeholder": "Full Name",
+                    "class": INPUT_CLASS,
+                    "placeholder": "e.g. Rahul Nair",
                     "autocomplete": "name",
                 }
             ),
             "phone_number": forms.TextInput(
                 attrs={
-                    "class": "form-control",
-                    "placeholder": "Phone Number",
+                    "class": INPUT_CLASS,
+                    "placeholder": "e.g. +919876543210 or 9876543210",
                     "autocomplete": "tel",
                 }
             ),
             "email": forms.EmailInput(
                 attrs={
-                    "class": "form-control",
-                    "placeholder": "Email (Optional)",
+                    "class": INPUT_CLASS,
+                    "placeholder": "name@example.com (optional)",
                     "autocomplete": "email",
                 }
             ),
             "address": forms.Textarea(
                 attrs={
-                    "class": "form-control",
+                    "class": TEXTAREA_CLASS,
                     "rows": 3,
-                    "placeholder": "Address",
+                    "placeholder": "Street, city, landmark (optional)",
                     "autocomplete": "street-address",
                 }
             ),
         }
 
     def clean_phone_number(self):
-        phone = self.cleaned_data["phone_number"].strip()
-
-        if not phone.isdigit():
-            raise forms.ValidationError(
-                "Phone number should contain only digits."
-            )
-
-        if len(phone) != 10:
-            raise forms.ValidationError(
-                "Phone number must contain exactly 10 digits."
-            )
-
+        phone = normalize_phone(self.cleaned_data["phone_number"])
+        phone_validator(phone)
         return phone

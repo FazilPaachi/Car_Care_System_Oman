@@ -4,13 +4,15 @@ from django.db.models import Exists, OuterRef, Prefetch
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils.functional import cached_property
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 from django.views.generic import DetailView, FormView, ListView
-from django.utils.http import url_has_allowed_host_and_scheme
 
 from apps.accounts.mixins import StaffRequiredMixin
+from apps.core.constants import DEFAULT_PAGE_SIZE
 from apps.vehicles.models import Vehicle
 
+from .choices import JobCardStatus, JobStatus
 from .forms import (
     AssignMechanicForm,
     JobCardEditForm,
@@ -18,24 +20,23 @@ from .forms import (
     JobCardForm,
     StatusForm,
 )
-
-from .choices import JobCardStatus, JobStatus
-from .models import JobCard, JobCardService
+from .models import JobCard, JobCardService, JobCardStatusLog
 from .selectors import (
     get_job_cards,
     get_mechanics,
     get_my_work,
     get_my_work_counts,
 )
-
 from .services import (
     allowed_statuses,
     assign_technician,
+    cancel_job_card,
     change_status,
     create_job_card,
     overall_status,
     update_job_card,
 )
+
 
 class JobCardCreateView(StaffRequiredMixin, FormView):
     form_class = JobCardForm
@@ -55,6 +56,7 @@ class JobCardCreateView(StaffRequiredMixin, FormView):
             services=form.cleaned_data["services"],
             priority=form.cleaned_data["priority"],
             remarks=form.cleaned_data["remarks"],
+            odometer_reading=form.cleaned_data["odometer_reading"],
         )
 
         messages.success(
@@ -84,7 +86,14 @@ class JobCardEditView(StaffRequiredMixin, FormView):
             JobCard.objects.select_related(
                 "customer",
                 "vehicle",
-            ).prefetch_related("services__service"),
+            ).prefetch_related(
+                Prefetch(
+                    "services",
+                    queryset=JobCardService.objects.filter(
+                        is_active=True
+                    ).select_related("service"),
+                )
+            ),
             pk=self.kwargs["pk"],
             is_active=True,
         )
@@ -101,6 +110,7 @@ class JobCardEditView(StaffRequiredMixin, FormView):
                 services=form.cleaned_data["services"],
                 priority=form.cleaned_data["priority"],
                 remarks=form.cleaned_data["remarks"],
+                odometer_reading=form.cleaned_data["odometer_reading"],
             )
         except ValidationError as error:
             form.add_error("services", error)
@@ -136,23 +146,31 @@ class JobCardDetailView(DetailView):
             .prefetch_related(
                 Prefetch(
                     "services",
-                    queryset=JobCardService.objects.select_related(
-                        "service",
-                        "technician",
-                    ).order_by("created_at"),
+                    queryset=JobCardService.objects.filter(is_active=True)
+                    .select_related("service", "technician")
+                    .prefetch_related(
+                        Prefetch(
+                            "status_logs",
+                            queryset=JobCardStatusLog.objects.select_related(
+                                "changed_by"
+                            ).order_by("-created_at"),
+                        )
+                    )
+                    .order_by("created_at"),
                 )
             )
         )
 
         user = self.request.user
 
-        # A mechanic can only open job cards they have work on.
+        # A mechanic can only open job cards they have active work on.
         if user.is_mechanic:
             queryset = queryset.filter(
                 Exists(
                     JobCardService.objects.filter(
                         job_card=OuterRef("pk"),
                         technician=user,
+                        is_active=True,
                     )
                 )
             )
@@ -163,37 +181,119 @@ class JobCardDetailView(DetailView):
         context = super().get_context_data(**kwargs)
         user = self.request.user
 
-        lines = list(self.object.services.all())
+        all_lines = list(self.object.services.all())
 
         # Mechanics only see the services assigned to them.
         if user.is_mechanic:
-            lines = [line for line in lines if line.technician_id == user.pk]
+            lines = [line for line in all_lines if line.technician_id == user.pk]
+        else:
+            lines = all_lines
 
-        # What each person may change this service to. The template shows the
-        # update form only when this list is not empty.
         for line in lines:
             line.status_options = [
                 (status.value, status.label)
                 for status in allowed_statuses(line, user)
             ]
 
-        # Overall status is based on the whole job card, even when a mechanic
-        # only sees their own lines.
-        all_statuses = [line.status for line in self.object.services.all()]
+        all_statuses = [line.status for line in all_lines]
         status = overall_status(all_statuses)
 
+        # Build recent status history across visible lines.
+        status_logs = []
+        for line in lines:
+            for log in line.status_logs.all():
+                log.service_name = line.service.name
+                status_logs.append(log)
+        status_logs.sort(key=lambda item: item.created_at, reverse=True)
+
+        can_cancel = user.can_manage_jobs and any(
+            line.status not in (JobStatus.COMPLETED, JobStatus.CANCELLED)
+            for line in all_lines
+        )
+
+        invoice = None
+        notification_form = None
+        notification_logs = []
+        if user.can_manage_jobs:
+            from apps.billing.models import Invoice
+            from apps.notifications.forms import SendNotificationForm
+            from apps.notifications.models import (
+                NotificationChannel,
+                NotificationEvent,
+                NotificationLog,
+            )
+            from apps.notifications.services import build_default_message
+
+            invoice = Invoice.objects.filter(
+                job_card=self.object, is_active=True
+            ).first()
+            default_event = (
+                NotificationEvent.READY_FOR_PICKUP
+                if status == JobCardStatus.COMPLETED
+                else NotificationEvent.JOB_CREATED
+            )
+            default_subject, default_body = build_default_message(
+                self.object, default_event
+            )
+            notification_form = SendNotificationForm(
+                initial={
+                    "channel": NotificationChannel.WHATSAPP,
+                    "event": default_event,
+                    "subject": default_subject,
+                    "message": default_body,
+                }
+            )
+            notification_logs = list(
+                NotificationLog.objects.filter(job_card=self.object)
+                .select_related("sent_by")
+                .order_by("-created_at")[:5]
+            )
+
         context["lines"] = lines
+        context["status_logs"] = status_logs[:20]
         context["overall_status"] = status
         context["overall_status_label"] = JobCardStatus(status).label
         context["can_manage"] = user.can_manage_jobs
+        context["can_cancel"] = can_cancel
         context["technicians"] = get_mechanics() if user.can_manage_jobs else []
+        context["invoice"] = invoice
+        context["notification_form"] = notification_form
+        context["notification_logs"] = notification_logs
 
         return context
+
+
+class JobCardCancelView(StaffRequiredMixin, View):
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        job_card = get_object_or_404(JobCard, pk=pk, is_active=True)
+        note = request.POST.get("note", "")
+
+        try:
+            count = cancel_job_card(job_card, request.user, note=note)
+        except ValidationError as error:
+            messages.error(request, " ".join(error.messages))
+        else:
+            if count:
+                messages.success(
+                    request,
+                    f"Cancelled {count} pending service{'' if count == 1 else 's'} on {job_card.job_number}.",
+                )
+            else:
+                messages.info(
+                    request,
+                    f"No open services left to cancel on {job_card.job_number}.",
+                )
+
+        return redirect("jobcards:detail", pk=job_card.pk)
+
 
 class JobCardListView(ListView):
     model = JobCard
     template_name = "jobcards/jobcard_list.html"
     context_object_name = "job_cards"
+    paginate_by = DEFAULT_PAGE_SIZE
 
     @cached_property
     def filter_form(self):
@@ -203,8 +303,6 @@ class JobCardListView(ListView):
         form = self.filter_form
         form.is_valid()
 
-        # cleaned_data holds the fields that passed validation. If the date
-        # range is back to front (error on the whole form), ignore both dates.
         data = form.cleaned_data
         range_error = bool(form.non_field_errors())
 
@@ -225,9 +323,13 @@ class JobCardListView(ListView):
         for job in context["job_cards"]:
             job.job_status_label = JobCardStatus(job.job_status).label
 
+        current_status = data.get("status", "")
+        status_label = dict(JobCardStatus.choices).get(current_status, "")
+
         context["filter_form"] = form
         context["search"] = (data.get("search") or "").strip()
-        context["current_status"] = data.get("status", "")
+        context["current_status"] = current_status
+        context["current_status_label"] = status_label
         context["status_choices"] = JobCardStatus.choices
         context["date_from"] = data.get("date_from")
         context["date_to"] = data.get("date_to")
@@ -239,15 +341,17 @@ class JobCardListView(ListView):
         )
 
         return context
-    
+
+
 class MyWorkView(ListView):
     """
-    The services assigned to the signed-in person, one row per service, most
-    urgent job first, with a quick status update on each row.
+    Active services assigned to the signed-in person, most urgent job first,
+    with a quick status update on each row.
     """
 
     template_name = "jobcards/my_work.html"
     context_object_name = "lines"
+    paginate_by = DEFAULT_PAGE_SIZE
 
     TABS = [
         ("", "To Do"),
@@ -290,9 +394,7 @@ class MyWorkView(ListView):
 
 class JobCardPrintView(JobCardDetailView):
     """
-    A print-friendly copy of the job card. Uses the same access rules as the
-    detail page: mechanics can only print job cards they have work on, and
-    only see their own services.
+    Print-friendly copy of the job card with the same access rules as detail.
     """
 
     template_name = "jobcards/jobcard_print.html"
@@ -309,6 +411,7 @@ class AssignMechanicView(StaffRequiredMixin, View):
                 "technician",
             ),
             pk=pk,
+            is_active=True,
             job_card__is_active=True,
         )
 
@@ -349,6 +452,7 @@ class UpdateStatusView(View):
                 "technician",
             ),
             pk=pk,
+            is_active=True,
             job_card__is_active=True,
         )
 
@@ -362,7 +466,7 @@ class UpdateStatusView(View):
 
         if form.is_valid():
             try:
-                change_status(
+                updated = change_status(
                     line,
                     form.cleaned_data["status"],
                     user,
@@ -373,7 +477,7 @@ class UpdateStatusView(View):
             else:
                 messages.success(
                     request,
-                    f"{line.service.name}: marked {line.get_status_display()}.",
+                    f"{line.service.name}: marked {updated.get_status_display()}.",
                 )
         else:
             messages.error(request, "Choose a valid status.")

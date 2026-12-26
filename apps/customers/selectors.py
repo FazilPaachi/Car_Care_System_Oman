@@ -1,4 +1,7 @@
-from django.db.models import Q
+from django.db.models import Prefetch, Q
+
+from apps.core.constants import normalize_registration
+from apps.vehicles.models import Vehicle
 
 from .models import Customer
 
@@ -8,19 +11,26 @@ def get_customers(search=""):
     Return active customers, optionally filtered by a search term.
 
     The term is matched against the customer's name, phone number and the
-    registration number of any of their vehicles.
+    registration number of any of their active vehicles.
     """
-    queryset = Customer.objects.filter(is_active=True).prefetch_related("vehicles")
+    queryset = Customer.objects.filter(is_active=True).prefetch_related(
+        Prefetch(
+            "vehicles",
+            queryset=Vehicle.objects.filter(is_active=True),
+        )
+    )
 
     search = (search or "").strip()
     if search:
-        # Vehicle registration numbers are stored uppercase with no spaces.
-        registration = search.replace(" ", "").upper()
+        registration = normalize_registration(search)
 
         queryset = queryset.filter(
             Q(full_name__icontains=search)
             | Q(phone_number__icontains=search)
-            | Q(vehicles__registration_number__icontains=registration)
+            | Q(
+                vehicles__is_active=True,
+                vehicles__registration_number__icontains=registration,
+            )
         ).distinct()
 
     return queryset

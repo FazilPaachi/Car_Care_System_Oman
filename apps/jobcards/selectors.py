@@ -12,6 +12,7 @@ from django.db.models import (
 )
 
 from apps.accounts.models import User
+from apps.core.constants import normalize_registration
 
 from .choices import JobCardStatus, JobStatus, Priority
 from .models import JobCard, JobCardService
@@ -35,20 +36,8 @@ def get_job_cards(
     """
     Return active job cards, most urgent first.
 
-    Order: Urgent, High, Normal, Low. Within the same priority the oldest job
-    card comes first, so the longest-waiting job is at the top of its group.
-
-    Each job card is annotated with:
-      - total_services / completed_services, to show progress
-      - job_status, the overall status worked out from its services
-        (same rules as services.overall_status)
-
-    Filters (all optional):
-      - search:    job number, vehicle registration, customer name or phone
-      - status:    a JobCardStatus value
-      - date_from: job cards created on or after this date
-      - date_to:   job cards created on or before this date (whole day)
-      - user:      if a mechanic, only job cards with a service assigned to them
+    Only active service lines (`services__is_active=True`) count toward
+    progress and overall status.
     """
     priority_rank = Case(
         When(priority=Priority.URGENT, then=0),
@@ -59,25 +48,28 @@ def get_job_cards(
         output_field=IntegerField(),
     )
 
+    active_line = Q(services__is_active=True)
+
     queryset = (
         JobCard.objects.filter(is_active=True)
         .select_related("customer", "vehicle")
         .annotate(
             priority_rank=priority_rank,
-            total_services=Count("services", distinct=True),
+            total_services=Count("services", filter=active_line, distinct=True),
             completed_services=Count(
                 "services",
-                filter=Q(services__status=JobStatus.COMPLETED),
+                filter=active_line & Q(services__status=JobStatus.COMPLETED),
                 distinct=True,
             ),
             cancelled_services=Count(
                 "services",
-                filter=Q(services__status=JobStatus.CANCELLED),
+                filter=active_line & Q(services__status=JobStatus.CANCELLED),
                 distinct=True,
             ),
             working_services=Count(
                 "services",
-                filter=Q(
+                filter=active_line
+                & Q(
                     services__status__in=[
                         JobStatus.IN_PROGRESS,
                         JobStatus.WAITING_FOR_PARTS,
@@ -118,6 +110,7 @@ def get_job_cards(
                 JobCardService.objects.filter(
                     job_card=OuterRef("pk"),
                     technician=user,
+                    is_active=True,
                 )
             )
         )
@@ -133,8 +126,7 @@ def get_job_cards(
 
     search = (search or "").strip()
     if search:
-        # Registration numbers are stored uppercase with no spaces.
-        registration = search.replace(" ", "").upper()
+        registration = normalize_registration(search)
 
         queryset = queryset.filter(
             Q(job_number__icontains=search)
@@ -156,7 +148,7 @@ ACTIVE_WORK_STATUSES = [
 
 def get_my_work(user, status=""):
     """
-    The individual services assigned to `user`, most urgent job first.
+    Active individual services assigned to `user`, most urgent job first.
 
     status:
       ""     - work still to do (Not Started, In Progress, Waiting for Parts)
@@ -166,6 +158,7 @@ def get_my_work(user, status=""):
     queryset = (
         JobCardService.objects.filter(
             technician=user,
+            is_active=True,
             job_card__is_active=True,
         )
         .select_related(
@@ -197,23 +190,27 @@ def get_my_work(user, status=""):
 
 
 def get_my_work_counts(user):
-    """How many services are assigned to `user`, per tab on the My Work page."""
-    lines = JobCardService.objects.filter(
+    """Return service counts per tab on the My Work page in a single SQL query."""
+    stats = JobCardService.objects.filter(
         technician=user,
+        is_active=True,
         job_card__is_active=True,
+    ).aggregate(
+        todo=Count("pk", filter=Q(status__in=ACTIVE_WORK_STATUSES)),
+        total=Count("pk"),
+        not_started=Count("pk", filter=Q(status=JobStatus.NOT_STARTED)),
+        in_progress=Count("pk", filter=Q(status=JobStatus.IN_PROGRESS)),
+        waiting_for_parts=Count(
+            "pk", filter=Q(status=JobStatus.WAITING_FOR_PARTS)
+        ),
+        completed=Count("pk", filter=Q(status=JobStatus.COMPLETED)),
     )
 
-    counts = {
-        "": lines.filter(status__in=ACTIVE_WORK_STATUSES).count(),
-        "ALL": lines.count(),
+    return {
+        "": stats["todo"],
+        "ALL": stats["total"],
+        JobStatus.NOT_STARTED.value: stats["not_started"],
+        JobStatus.IN_PROGRESS.value: stats["in_progress"],
+        JobStatus.WAITING_FOR_PARTS.value: stats["waiting_for_parts"],
+        JobStatus.COMPLETED.value: stats["completed"],
     }
-
-    for value in (
-        JobStatus.NOT_STARTED,
-        JobStatus.IN_PROGRESS,
-        JobStatus.WAITING_FOR_PARTS,
-        JobStatus.COMPLETED,
-    ):
-        counts[value.value] = lines.filter(status=value).count()
-
-    return counts

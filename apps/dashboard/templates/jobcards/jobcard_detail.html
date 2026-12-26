@@ -1,272 +1,307 @@
 {% extends "base.html" %}
 
-{% block title %}
-{{ job_card.job_number }}
-{% endblock %}
+{% block title %}{{ job_card.job_number }}{% endblock %}
 
 {% block content %}
-
-<div class="d-flex justify-content-between align-items-center mb-4">
-
+<div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-6">
     <div>
-
-        <h2 class="mb-0">
-            {{ job_card.job_number }}
+        <a href="{% if can_manage %}{% url 'jobcards:list' %}{% else %}{% url 'jobcards:my_work' %}{% endif %}"
+           class="text-sm font-medium text-indigo-600 hover:text-indigo-700">
+            ← {% if can_manage %}Job Cards{% else %}My Work{% endif %}
+        </a>
+        <div class="mt-1 flex flex-wrap items-center gap-3">
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900">{{ job_card.job_number }}</h1>
             {% include "components/status_badge.html" with status=overall_status label=overall_status_label %}
-        </h2>
-
-        <span class="text-muted">
-            Created {{ job_card.created_at|date:"d M Y, H:i" }}
-        </span>
-
+            {% include "components/priority_badge.html" with priority=job_card.priority label=job_card.get_priority_display %}
+        </div>
+        <p class="mt-1 text-sm text-slate-500">
+            Opened {{ job_card.created_at|date:"d M Y, H:i" }}
+        </p>
     </div>
 
-    <div class="d-flex gap-2">
-
-        <a href="{% url 'jobcards:print' job_card.pk %}" target="_blank" class="btn btn-outline-dark">
-            <i class="bi bi-printer"></i>
+    <div class="flex flex-wrap gap-2">
+        <a href="{% url 'jobcards:print' job_card.pk %}" target="_blank"
+           class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 transition">
+            <svg class="h-4 w-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 0 1 1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z" />
+            </svg>
             Print
         </a>
 
         {% if can_manage %}
+            {% if invoice %}
+                <a href="{% url 'billing:detail' invoice.pk %}"
+                   class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 transition">
+                    Invoice {{ invoice.invoice_number }}
+                </a>
+            {% else %}
+                <a href="{% url 'billing:create' job_card.pk %}"
+                   class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-600 transition">
+                    Create Invoice
+                </a>
+            {% endif %}
 
-        <a href="{% url 'vehicles:detail' job_card.vehicle.pk %}" class="btn btn-outline-secondary">
-            <i class="bi bi-arrow-left"></i>
-            Back to Vehicle
-        </a>
+            <a href="{% url 'jobcards:edit' job_card.pk %}"
+               class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition">
+                Edit Job Card
+            </a>
 
-        <a href="{% url 'jobcards:edit' job_card.pk %}" class="btn btn-primary">
-            <i class="bi bi-pencil-square"></i>
-            Edit Job Card
-        </a>
-
-        {% else %}
-
-        <a href="{% url 'jobcards:list' %}" class="btn btn-outline-secondary">
-            <i class="bi bi-arrow-left"></i>
-            Back to My Jobs
-        </a>
-
+            {% if can_cancel %}
+                <button type="button"
+                        data-dialog-open="cancel-jobcard-dialog"
+                        class="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3.5 py-2 text-sm font-medium text-rose-700 shadow-sm hover:bg-rose-50 transition">
+                    Cancel Job
+                </button>
+            {% endif %}
         {% endif %}
-
     </div>
-
 </div>
 
-<div class="row">
-
-    <div class="col-lg-3">
-
-        <div class="card shadow-sm mb-3">
-
-            <div class="card-header">
-                Customer
-            </div>
-
-            <div class="card-body">
-
-                <h5>{{ job_card.customer.full_name }}</h5>
-
-                <p class="text-muted mb-3">
-                    📞 {{ job_card.customer.phone_number }}
-                </p>
-
-                {% if can_manage %}
-                <a href="{% url 'customers:detail' job_card.customer.pk %}" class="btn btn-outline-primary btn-sm">
-                    View Profile
+<div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+    <!-- Left Sidebar: Customer, Vehicle, Notes -->
+    <div class="space-y-4">
+        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">Customer</h2>
+            <p class="text-base font-semibold text-slate-900">{{ job_card.customer.full_name }}</p>
+            <p class="mt-0.5 text-sm text-slate-500">{{ job_card.customer.phone_number }}</p>
+            {% if can_manage %}
+                <a href="{% url 'customers:detail' job_card.customer.pk %}"
+                   class="mt-3 inline-flex items-center text-xs font-semibold text-indigo-600 hover:text-indigo-800">
+                    View Customer Profile →
                 </a>
-                {% endif %}
-
-            </div>
-
+            {% endif %}
         </div>
 
-        <div class="card shadow-sm mb-3">
-
-            <div class="card-header">
-                Vehicle
-            </div>
-
-            <div class="card-body">
-
-                <h5>{{ job_card.vehicle.registration_number }}</h5>
-
-                <p class="text-muted mb-3">
-                    {{ job_card.vehicle.make }} {{ job_card.vehicle.model }}
-                </p>
-
-                {% if can_manage %}
-                <a href="{% url 'vehicles:detail' job_card.vehicle.pk %}" class="btn btn-outline-primary btn-sm">
-                    View Vehicle
+        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">Vehicle</h2>
+            <p class="text-base font-bold font-mono text-slate-900">{{ job_card.vehicle.registration_number }}</p>
+            <p class="mt-0.5 text-sm text-slate-500">
+                {{ job_card.vehicle.make }} {{ job_card.vehicle.model }}
+                {% if job_card.vehicle.manufacture_year %} · {{ job_card.vehicle.manufacture_year }}{% endif %}
+            </p>
+            {% if job_card.odometer_reading is not None %}
+                <p class="mt-1 text-xs font-medium text-slate-700">Check-in Odometer: {{ job_card.odometer_reading }} km</p>
+            {% elif job_card.vehicle.odometer_reading is not None %}
+                <p class="mt-1 text-xs text-slate-500">Last Odometer: {{ job_card.vehicle.odometer_reading }} km</p>
+            {% endif %}
+            {% if can_manage %}
+                <a href="{% url 'vehicles:detail' job_card.vehicle.pk %}"
+                   class="mt-3 inline-flex items-center text-xs font-semibold text-indigo-600 hover:text-indigo-800">
+                    View Vehicle →
                 </a>
-                {% endif %}
-
-            </div>
-
+            {% endif %}
         </div>
 
+        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Customer / Workshop Remarks</h2>
+            <p class="text-sm text-slate-700 leading-relaxed whitespace-pre-line">{{ job_card.remarks|default:"No remarks added." }}</p>
+        </div>
+
+        {% if can_manage and notification_form %}
+            <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">Notify Customer</h2>
+                <form method="post" action="{% url 'notifications:send' job_card.pk %}" class="space-y-3">
+                    {% csrf_token %}
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Channel</label>
+                        {{ notification_form.channel }}
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Event</label>
+                        {{ notification_form.event }}
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Message</label>
+                        {{ notification_form.message }}
+                    </div>
+                    <button type="submit"
+                            class="w-full rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-600 transition">
+                        Send / Log Notification
+                    </button>
+                </form>
+
+                {% if notification_logs %}
+                    <div class="mt-4 pt-4 border-t border-slate-100 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Recent Alerts</p>
+                            <a href="{% url 'notifications:list' %}" class="text-[11px] font-medium text-indigo-600 hover:text-indigo-800">All →</a>
+                        </div>
+                        {% for log in notification_logs %}
+                            <div class="rounded-lg bg-slate-50 p-2.5 text-xs border border-slate-100">
+                                <div class="flex items-center justify-between font-medium text-slate-800">
+                                    <span>{{ log.get_channel_display }} · {{ log.get_event_display }}</span>
+                                    <span class="text-[10px] uppercase {% if log.status == 'SENT' %}text-emerald-700{% elif log.status == 'FAILED' %}text-rose-700{% else %}text-amber-700{% endif %}">
+                                        {{ log.status }}
+                                    </span>
+                                </div>
+                                <p class="mt-1 text-slate-500 text-[11px]">{{ log.created_at|date:"d M, H:i" }}</p>
+                                {% if log.whatsapp_url %}
+                                    <a href="{{ log.whatsapp_url }}" target="_blank" rel="noopener noreferrer"
+                                       class="mt-1.5 inline-flex items-center rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700">
+                                        Open in WhatsApp →
+                                    </a>
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            </div>
+        {% endif %}
     </div>
 
-    <div class="col-lg-9">
-
-        <div class="card shadow-sm mb-3">
-
-            <div class="card-header">
-                Job Details
+    <!-- Main Column: Services & Audit Log -->
+    <div class="lg:col-span-2 space-y-6">
+        <div class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+            <div class="border-b border-slate-200 px-5 py-4 flex items-center justify-between">
+                <h2 class="text-base font-semibold text-slate-900">
+                    {% if can_manage %}Services{% else %}My Assigned Services{% endif %}
+                </h2>
+                <span class="text-xs font-medium text-slate-500">
+                    {{ lines|length }} line{{ lines|length|pluralize }}
+                </span>
             </div>
 
-            <div class="card-body">
+            <div class="divide-y divide-slate-100">
+                {% for line in lines %}
+                    <div class="p-5 space-y-3">
+                        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                            <div>
+                                <h3 class="text-sm font-semibold text-slate-900">{{ line.service.name }}</h3>
+                                <p class="text-xs text-slate-500 mt-0.5">
+                                    Est. {{ line.service.estimated_duration }} min
+                                    {% if can_manage %} · ₹{{ line.unit_price|floatformat:2 }}{% endif %}
+                                    {% if line.started_at %} · Started {{ line.started_at|date:"d M, H:i" }}{% endif %}
+                                    {% if line.completed_at %} · Done {{ line.completed_at|date:"d M, H:i" }}{% endif %}
+                                </p>
+                                {% if line.remarks %}
+                                    <p class="mt-1.5 text-xs text-slate-600 bg-slate-50 rounded-md px-2.5 py-1.5 border border-slate-100">
+                                        {{ line.remarks }}
+                                    </p>
+                                {% endif %}
+                            </div>
+                            <div class="shrink-0">
+                                {% include "components/status_badge.html" with status=line.status label=line.get_status_display %}
+                            </div>
+                        </div>
 
-                <p>
-                    <strong>Priority</strong><br>
-                    {% include "components/priority_badge.html" with priority=job_card.priority label=job_card.get_priority_display %}
-                </p>
-
-                <p class="mb-0">
-                    <strong>Remarks</strong><br>
-                    {{ job_card.remarks|default:"—"|linebreaksbr }}
-                </p>
-
-            </div>
-
-        </div>
-
-        <div class="card shadow-sm">
-
-            <div class="card-header">
-                {% if can_manage %}Services{% else %}My Services{% endif %}
-            </div>
-
-            <div class="card-body">
-
-                <div class="table-responsive">
-
-                    <table class="table align-middle mb-0">
-
-                        <thead>
-
-                            <tr>
-                                <th>Service</th>
-                                <th>Mechanic</th>
-                                <th>Status</th>
-                                <th>Update Status</th>
-                            </tr>
-
-                        </thead>
-
-                        <tbody>
-
-                            {% for line in lines %}
-
-                            <tr>
-
-                                <td>
-
-                                    <strong>{{ line.service.name }}</strong><br>
-                                    <small class="text-muted">{{ line.service.estimated_duration }} min</small>
-
-                                    {% if line.remarks %}
-                                    <br><small class="text-muted">Note: {{ line.remarks }}</small>
-                                    {% endif %}
-
-                                </td>
-
-                                <td>
-
-                                    {% if can_manage and line.status != "COMPLETED" and line.status != "CANCELLED" %}
-
-                                    <form method="post" action="{% url 'jobcards:assign' line.pk %}"
-                                        class="d-flex gap-1">
-
+                        <div class="flex flex-col md:flex-row md:items-center gap-3 pt-1">
+                            <!-- Mechanic assignment -->
+                            <div class="md:w-1/2">
+                                {% if can_manage and line.status != "COMPLETED" and line.status != "CANCELLED" %}
+                                    <form method="post" action="{% url 'jobcards:assign' line.pk %}" class="flex items-center gap-2">
                                         {% csrf_token %}
-
-                                        <select name="technician" class="form-select form-select-sm">
+                                        <select name="technician"
+                                                aria-label="Assign mechanic for {{ line.service.name }}"
+                                                class="block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
                                             <option value="">— Unassigned —</option>
                                             {% for tech in technicians %}
-                                            {% if tech.pk == line.technician_id %}
-                                            <option value="{{ tech.pk }}" selected>{{ tech }}</option>
-                                            {% else %}
-                                            <option value="{{ tech.pk }}">{{ tech }}</option>
-                                            {% endif %}
+                                                <option value="{{ tech.pk }}" {% if tech.pk == line.technician_id %}selected{% endif %}>{{ tech }}</option>
                                             {% endfor %}
                                         </select>
-
-                                        <button type="submit" class="btn btn-outline-primary btn-sm">
+                                        <button type="submit"
+                                                class="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
                                             Assign
                                         </button>
-
                                     </form>
+                                {% else %}
+                                    <p class="text-xs text-slate-500">
+                                        Mechanic: <span class="font-medium text-slate-800">{{ line.technician|default:"Unassigned" }}</span>
+                                    </p>
+                                {% endif %}
+                            </div>
 
-                                    {% else %}
-
-                                    {{ line.technician|default:"Not assigned" }}
-
-                                    {% endif %}
-
-                                </td>
-
-                                <td>
-
-                                    {% include "components/status_badge.html" with status=line.status label=line.get_status_display %}
-
-                                    {% if line.started_at %}
-                                    <br><small class="text-muted">Started {{ line.started_at|date:"d M, H:i" }}</small>
-                                    {% endif %}
-
-                                    {% if line.completed_at %}
-                                    <br><small class="text-muted">Done {{ line.completed_at|date:"d M, H:i" }}</small>
-                                    {% endif %}
-
-                                </td>
-
-                                <td>
-
-                                    {% if line.status_options %}
-
-                                    <form method="post" action="{% url 'jobcards:update_status' line.pk %}"
-                                        class="d-flex gap-1">
-
+                            <!-- Status update -->
+                            <div class="md:flex-1">
+                                {% if line.status_options %}
+                                    <form method="post" action="{% url 'jobcards:update_status' line.pk %}" class="flex flex-wrap sm:flex-nowrap items-center gap-2">
                                         {% csrf_token %}
-
-                                        <select name="status" class="form-select form-select-sm">
+                                        <select name="status"
+                                                aria-label="New status for {{ line.service.name }}"
+                                                class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
                                             {% for value, label in line.status_options %}
-                                            <option value="{{ value }}">{{ label }}</option>
+                                                <option value="{{ value }}">{{ label }}</option>
                                             {% endfor %}
                                         </select>
-
-                                        <input type="text" name="note" maxlength="500"
-                                            class="form-control form-control-sm" placeholder="Note (optional)">
-
-                                        <button type="submit" class="btn btn-success btn-sm">
+                                        <input type="text"
+                                               name="note"
+                                               maxlength="500"
+                                               placeholder="Note (optional)"
+                                               class="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 placeholder-slate-400 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+                                        <button type="submit"
+                                                class="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 transition">
                                             Update
                                         </button>
-
                                     </form>
-
-                                    {% else %}
-
-                                    <span class="text-muted">—</span>
-
-                                    {% endif %}
-
-                                </td>
-
-                            </tr>
-
-                            {% endfor %}
-
-                        </tbody>
-
-                    </table>
-
-                </div>
-
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                {% empty %}
+                    <div class="p-8 text-center text-sm text-slate-500">
+                        No active services on this job card.
+                    </div>
+                {% endfor %}
             </div>
-
         </div>
 
+        <!-- Status History Timeline -->
+        {% if status_logs %}
+            <div class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+                <div class="border-b border-slate-200 px-5 py-4">
+                    <h2 class="text-base font-semibold text-slate-900">Status History</h2>
+                </div>
+                <ul class="divide-y divide-slate-100 px-5 py-2">
+                    {% for log in status_logs %}
+                        <li class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                            <div>
+                                <span class="font-semibold text-slate-900">{{ log.service_name }}</span>
+                                <span class="text-slate-500">changed from</span>
+                                <span class="font-medium text-slate-700">{{ log.get_from_status_display }}</span>
+                                <span class="text-slate-400">→</span>
+                                <span class="font-semibold text-indigo-700">{{ log.get_to_status_display }}</span>
+                                {% if log.note %}
+                                    <p class="mt-1 text-slate-600 italic">"{{ log.note }}"</p>
+                                {% endif %}
+                            </div>
+                            <div class="shrink-0 text-slate-400 whitespace-nowrap">
+                                {% if log.changed_by %}{{ log.changed_by }} · {% endif %}{{ log.created_at|date:"d M, H:i" }}
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
     </div>
-
 </div>
 
+{% if can_cancel %}
+<dialog id="cancel-jobcard-dialog" class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+    <h3 class="text-lg font-semibold text-slate-900">Cancel pending services?</h3>
+    <p class="mt-2 text-sm text-slate-500">
+        All active, non-completed services on <strong>{{ job_card.job_number }}</strong> will be marked Cancelled. Completed services remain unchanged.
+    </p>
+    <form method="post" action="{% url 'jobcards:cancel' job_card.pk %}" class="mt-4 space-y-4">
+        {% csrf_token %}
+        <div>
+            <label for="cancel_note" class="block text-xs font-medium text-slate-700 mb-1">Reason (optional)</label>
+            <input type="text"
+                   id="cancel_note"
+                   name="note"
+                   maxlength="500"
+                   placeholder="e.g. Customer postponed service"
+                   class="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+        </div>
+        <div class="flex justify-end gap-2.5">
+            <button type="button" data-dialog-close
+                    class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition">
+                Keep Open
+            </button>
+            <button type="submit"
+                    class="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 transition">
+                Cancel Job Card
+            </button>
+        </div>
+    </form>
+</dialog>
+{% endif %}
 {% endblock %}

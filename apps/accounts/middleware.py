@@ -8,7 +8,7 @@ class MechanicAccessMiddleware:
     vehicles, services) is refused with a 403 page.
     """
 
-    allowed_namespaces = {"dashboard", "jobcards", "accounts", "admin"}
+    allowed_namespaces = {"dashboard", "jobcards", "accounts"}
 
     def __init__(self, get_response):
         self.get_response = get_response

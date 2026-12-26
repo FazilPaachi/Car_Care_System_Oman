@@ -4,12 +4,10 @@ from django.db.models.functions import Length
 from django.utils import timezone
 
 from .choices import JobCardStatus, JobStatus
-from .models import JobCard, JobCardService
+from .models import JobCard, JobCardService, JobCardStatusLog
 
 MAX_ATTEMPTS = 3
 
-# Where a service can go next. Completed and Cancelled are final for mechanics;
-# staff (admin / manager / receptionist) can reopen them, see allowed_statuses().
 TRANSITIONS = {
     JobStatus.NOT_ASSIGNED: [JobStatus.CANCELLED],
     JobStatus.NOT_STARTED: [JobStatus.IN_PROGRESS, JobStatus.CANCELLED],
@@ -23,13 +21,17 @@ TRANSITIONS = {
     JobStatus.CANCELLED: [],
 }
 
-# A service can only be removed from a job card before any work has started.
 REMOVABLE_STATUSES = {JobStatus.NOT_ASSIGNED, JobStatus.NOT_STARTED}
 
 
-# ---------------------------------------------------------------------------
-# Creating job cards
-# ---------------------------------------------------------------------------
+def _sync_vehicle_odometer(vehicle, reading):
+    """Update vehicle.odometer_reading when a higher check-in reading is recorded."""
+    if reading is None:
+        return
+    if vehicle.odometer_reading is None or reading > vehicle.odometer_reading:
+        vehicle.odometer_reading = reading
+        vehicle.save(update_fields=["odometer_reading", "updated_at"])
+
 
 def _next_job_number():
     """
@@ -52,9 +54,10 @@ def _next_job_number():
     return f"{prefix}{sequence:04d}"
 
 
-def create_job_card(*, vehicle, services, priority, remarks=""):
+def create_job_card(*, vehicle, services, priority, remarks="", odometer_reading=None):
     """
-    Create a job card for a vehicle with one line per selected service.
+    Create a job card for a vehicle with price-snapshotted service lines and
+    sync the vehicle's odometer reading if the new reading is higher.
     """
     for attempt in range(MAX_ATTEMPTS):
         try:
@@ -64,117 +67,154 @@ def create_job_card(*, vehicle, services, priority, remarks=""):
                     customer=vehicle.customer,
                     vehicle=vehicle,
                     priority=priority,
+                    odometer_reading=odometer_reading,
                     remarks=remarks,
                 )
 
                 JobCardService.objects.bulk_create(
                     [
-                        JobCardService(job_card=job_card, service=service)
+                        JobCardService(
+                            job_card=job_card,
+                            service=service,
+                            unit_price=service.base_price,
+                        )
                         for service in services
                     ]
                 )
 
+                _sync_vehicle_odometer(vehicle, odometer_reading)
+
                 return job_card
 
         except IntegrityError:
-            # Another job card took the same number; try again.
             if attempt == MAX_ATTEMPTS - 1:
                 raise
 
 
-# ---------------------------------------------------------------------------
-# Editing job cards
-# ---------------------------------------------------------------------------
-
-def blocked_removals(job_card, services):
-    """
-    Names of services that would be removed by saving `services`, but can't be
-    because work on them has already started (or finished / been cancelled).
-    """
-    selected_ids = {service.pk for service in services}
-
+def _blocked_names(lines, selected_ids):
     return [
         line.service.name
-        for line in job_card.services.all()
-        if line.service_id not in selected_ids
+        for line in lines
+        if line.is_active
+        and line.service_id not in selected_ids
         and line.status not in REMOVABLE_STATUSES
     ]
 
 
-def update_job_card(*, job_card, services, priority, remarks=""):
+def blocked_removals(job_card, services):
     """
-    Change a job card's priority and remarks, and add / remove service lines.
+    Names of active services that would be removed by saving `services`, but
+    can't be because work on them has already started (or finished / cancelled).
     """
-    blocked = blocked_removals(job_card, services)
-    if blocked:
-        raise ValidationError(
-            "Work has already started on: " + ", ".join(blocked)
-        )
+    selected_ids = {service.pk for service in services}
+    lines = job_card.services.filter(is_active=True).select_related("service")
+    return _blocked_names(lines, selected_ids)
+
+
+def update_job_card(*, job_card, services, priority, remarks="", odometer_reading=None):
+    """
+    Change a job card's priority, odometer reading, remarks, and add / soft-remove
+    service lines atomically with row locks.
+    """
+    selected_ids = {service.pk for service in services}
 
     with transaction.atomic():
+        locked_lines = list(
+            JobCardService.objects.select_for_update()
+            .select_related("service")
+            .filter(job_card=job_card)
+        )
+
+        blocked = _blocked_names(locked_lines, selected_ids)
+        if blocked:
+            raise ValidationError(
+                "Work has already started on: " + ", ".join(blocked)
+            )
+
         job_card.priority = priority
+        job_card.odometer_reading = odometer_reading
         job_card.remarks = remarks
-        job_card.save()
+        job_card.save(
+            update_fields=["priority", "odometer_reading", "remarks", "updated_at"]
+        )
 
-        current = {line.service_id: line for line in job_card.services.all()}
-        selected_ids = {service.pk for service in services}
+        _sync_vehicle_odometer(job_card.vehicle, odometer_reading)
 
-        for service_id, line in current.items():
-            if service_id not in selected_ids:
-                line.delete()
+        existing_by_service = {line.service_id: line for line in locked_lines}
+
+        for service_id, line in existing_by_service.items():
+            if line.is_active and service_id not in selected_ids:
+                line.is_active = False
+                line.save(update_fields=["is_active", "updated_at"])
 
         for service in services:
-            if service.pk not in current:
-                JobCardService.objects.create(job_card=job_card, service=service)
+            existing = existing_by_service.get(service.pk)
+            if existing is None:
+                JobCardService.objects.create(
+                    job_card=job_card,
+                    service=service,
+                    unit_price=service.base_price,
+                )
+            elif not existing.is_active:
+                existing.is_active = True
+                existing.technician = None
+                existing.status = JobStatus.NOT_ASSIGNED
+                existing.unit_price = service.base_price
+                existing.started_at = None
+                existing.completed_at = None
+                existing.save(
+                    update_fields=[
+                        "is_active",
+                        "technician",
+                        "status",
+                        "unit_price",
+                        "started_at",
+                        "completed_at",
+                        "updated_at",
+                    ]
+                )
 
     return job_card
 
 
-# ---------------------------------------------------------------------------
-# Assigning mechanics
-# ---------------------------------------------------------------------------
-
 def assign_technician(line, technician):
-    """
-    Assign (or, with technician=None, unassign) the mechanic for a service.
-
-    Assigning moves a Not Assigned service to Not Started. Unassigning is only
-    possible before work starts. Once work has started the service can be
-    handed to a different mechanic, but not left without one.
-    """
-    if line.status in (JobStatus.COMPLETED, JobStatus.CANCELLED):
-        raise ValidationError(
-            "The mechanic can't be changed on a completed or cancelled service."
+    """Assign or unassign a mechanic atomically."""
+    with transaction.atomic():
+        locked = JobCardService.objects.select_for_update().get(
+            pk=line.pk,
+            is_active=True,
         )
 
-    if technician is None:
-        if line.status in (JobStatus.IN_PROGRESS, JobStatus.WAITING_FOR_PARTS):
+        if locked.status in (JobStatus.COMPLETED, JobStatus.CANCELLED):
             raise ValidationError(
-                "Work has already started. Assign a different mechanic instead."
+                "The mechanic can't be changed on a completed or cancelled service."
             )
-        line.technician = None
-        line.status = JobStatus.NOT_ASSIGNED
-    else:
-        line.technician = technician
-        if line.status == JobStatus.NOT_ASSIGNED:
-            line.status = JobStatus.NOT_STARTED
 
-    line.save()
-    return line
+        if technician is None:
+            if locked.status in (
+                JobStatus.IN_PROGRESS,
+                JobStatus.WAITING_FOR_PARTS,
+            ):
+                raise ValidationError(
+                    "Work has already started. Assign a different mechanic instead."
+                )
+            locked.technician = None
+            locked.status = JobStatus.NOT_ASSIGNED
+        else:
+            locked.technician = technician
+            if locked.status == JobStatus.NOT_ASSIGNED:
+                locked.status = JobStatus.NOT_STARTED
 
+        locked.save(update_fields=["technician", "status", "updated_at"])
 
-# ---------------------------------------------------------------------------
-# Changing status
-# ---------------------------------------------------------------------------
+    return locked
+
 
 def allowed_statuses(line, user):
-    """
-    Statuses that `user` may move this service line to, as JobStatus values.
-    """
+    """Statuses that `user` may move this service line to, as JobStatus values."""
     options = list(TRANSITIONS[line.status])
 
     if user.can_manage_jobs:
-        # Staff can reopen finished work.
         if line.status == JobStatus.COMPLETED:
             options = [JobStatus.IN_PROGRESS]
         elif line.status == JobStatus.CANCELLED:
@@ -184,53 +224,97 @@ def allowed_statuses(line, user):
                 else JobStatus.NOT_ASSIGNED
             ]
     else:
-        # Only staff can cancel a service.
         options = [status for status in options if status != JobStatus.CANCELLED]
 
     return options
 
 
 def change_status(line, new_status, user, note=""):
-    """
-    Move a service line to `new_status`, keeping the start / finish times.
-    """
-    if new_status not in allowed_statuses(line, user):
-        raise ValidationError(
-            f"A service that is {line.get_status_display()} can't be changed "
-            f"to {JobStatus(new_status).label}."
+    """Move a service line to `new_status` atomically with audit trail."""
+    note = (note or "").strip()
+
+    with transaction.atomic():
+        locked = JobCardService.objects.select_for_update().get(
+            pk=line.pk,
+            is_active=True,
         )
 
-    now = timezone.now()
+        if new_status not in allowed_statuses(locked, user):
+            raise ValidationError(
+                f"A service that is {locked.get_status_display()} can't be changed "
+                f"to {JobStatus(new_status).label}."
+            )
 
-    line.status = new_status
+        previous_status = locked.status
+        now = timezone.now()
 
-    if new_status == JobStatus.IN_PROGRESS and line.started_at is None:
-        line.started_at = now
+        locked.status = new_status
 
-    if new_status == JobStatus.COMPLETED:
-        line.completed_at = now
-    else:
-        line.completed_at = None
+        if new_status in (JobStatus.NOT_ASSIGNED, JobStatus.NOT_STARTED):
+            locked.started_at = None
+            locked.completed_at = None
+        elif new_status == JobStatus.IN_PROGRESS and locked.started_at is None:
+            locked.started_at = now
+            locked.completed_at = None
+        elif new_status == JobStatus.COMPLETED:
+            locked.completed_at = now
+        else:
+            locked.completed_at = None
 
-    if note:
-        line.remarks = note
+        locked.save(
+            update_fields=["status", "started_at", "completed_at", "updated_at"]
+        )
 
-    line.save()
-    return line
+        JobCardStatusLog.objects.create(
+            job_card_service=locked,
+            from_status=previous_status,
+            to_status=new_status,
+            changed_by=user if getattr(user, "is_authenticated", False) else None,
+            note=note,
+        )
+
+    return locked
+
+
+def cancel_job_card(job_card, user, note=""):
+    """Cancel every active, non-completed service line on a job card atomically."""
+    if not user.can_manage_jobs:
+        raise ValidationError("Only staff can cancel a job card.")
+
+    note = (note or "").strip()
+    cancelled_count = 0
+
+    with transaction.atomic():
+        lines = list(
+            JobCardService.objects.select_for_update().filter(
+                job_card=job_card,
+                is_active=True,
+            )
+        )
+
+        for line in lines:
+            if line.status in (JobStatus.COMPLETED, JobStatus.CANCELLED):
+                continue
+
+            previous_status = line.status
+            line.status = JobStatus.CANCELLED
+            line.completed_at = None
+            line.save(update_fields=["status", "completed_at", "updated_at"])
+
+            JobCardStatusLog.objects.create(
+                job_card_service=line,
+                from_status=previous_status,
+                to_status=JobStatus.CANCELLED,
+                changed_by=user,
+                note=note or "Job card cancelled.",
+            )
+            cancelled_count += 1
+
+    return cancelled_count
 
 
 def overall_status(line_statuses):
-    """
-    Work out a job card's overall status from the statuses of its service lines.
-
-    - Cancelled:    every service is cancelled
-    - Completed:    every service that isn't cancelled is completed
-    - In Progress:  some work has started or finished, but not all
-    - Not Started:  nothing has started yet (including unassigned services)
-
-    The same rules are applied in the database in selectors.get_job_cards(),
-    so the list filter and the badge on the detail page always agree.
-    """
+    """Work out a job card's overall status from its active service lines."""
     statuses = list(line_statuses)
 
     total = len(statuses)

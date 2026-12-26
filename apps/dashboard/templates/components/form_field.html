@@ -1,21 +1,26 @@
-<div class="mb-3">
-
-    {{ field.label_tag }}
+<div>
+    <label for="{{ field.id_for_label }}"
+           class="block text-sm font-medium text-slate-700 mb-1.5">
+        {{ field.label }}
+        {% if field.field.required %}
+            <span class="text-rose-500">*</span>
+        {% endif %}
+    </label>
 
     {{ field }}
 
     {% if field.help_text %}
-        <div class="form-text">
+        <p class="mt-1.5 text-xs text-slate-500">
             {{ field.help_text }}
-        </div>
+        </p>
     {% endif %}
 
     {% for error in field.errors %}
-        <div class="text-danger">
-
+        <p class="mt-1.5 text-xs font-medium text-rose-600 flex items-center gap-1">
+            <svg class="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
+            </svg>
             {{ error }}
-
-        </div>
+        </p>
     {% endfor %}
-
 </div>

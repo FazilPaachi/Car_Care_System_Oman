@@ -1,19 +1,29 @@
+from django.core.validators import RegexValidator
 from django.db import models
 
-# Create your models here.
+from apps.core.constants import PHONE_ERROR_MESSAGE, PHONE_REGEX, normalize_phone
 from apps.core.models import BaseModel
-from django.core.validators import RegexValidator
 
 phone_validator = RegexValidator(
-    regex=r"^\+?[0-9]{8,15}$",
-    message="Enter a valid phone number.",
+    regex=PHONE_REGEX,
+    message=PHONE_ERROR_MESSAGE,
 )
+
 
 class Customer(BaseModel):
     full_name = models.CharField(max_length=100, db_index=True)
-    phone_number = models.CharField(max_length=15, unique=True, validators=[phone_validator])
+    phone_number = models.CharField(
+        max_length=15,
+        unique=True,
+        validators=[phone_validator],
+    )
     email = models.EmailField(blank=True)
     address = models.TextField(max_length=255, blank=True)
+
+    def save(self, *args, **kwargs):
+        if self.phone_number:
+            self.phone_number = normalize_phone(self.phone_number)
+        super().save(*args, **kwargs)
 
     class Meta:
         ordering = ["full_name"]

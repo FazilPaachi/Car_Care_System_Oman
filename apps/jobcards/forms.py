@@ -1,6 +1,7 @@
 from django import forms
 from django.db.models import Q
 
+from apps.core.forms import CHECKBOX_CLASS, INPUT_CLASS, SELECT_CLASS, TEXTAREA_CLASS
 from apps.services.models import Service
 
 from .choices import JobCardStatus, JobStatus, Priority
@@ -10,14 +11,14 @@ from .services import blocked_removals
 
 class ServiceChoiceField(forms.ModelMultipleChoiceField):
     def label_from_instance(self, obj):
-        return f"{obj.name} ({obj.estimated_duration} min)"
+        return f"{obj.name} ({obj.estimated_duration} min · ₹{obj.base_price})"
 
 
 class JobCardForm(forms.Form):
     services = ServiceChoiceField(
         queryset=Service.objects.none(),
         widget=forms.CheckboxSelectMultiple(
-            attrs={"class": "form-check-input"},
+            attrs={"class": CHECKBOX_CLASS},
         ),
         error_messages={"required": "Select at least one service."},
     )
@@ -25,14 +26,28 @@ class JobCardForm(forms.Form):
     priority = forms.ChoiceField(
         choices=Priority.choices,
         initial=Priority.NORMAL,
-        widget=forms.Select(attrs={"class": "form-select"}),
+        widget=forms.Select(attrs={"class": SELECT_CLASS}),
+    )
+
+    odometer_reading = forms.IntegerField(
+        required=False,
+        min_value=0,
+        label="Odometer Reading (km)",
+        widget=forms.NumberInput(
+            attrs={
+                "class": INPUT_CLASS,
+                "min": 0,
+                "placeholder": "e.g. 45200",
+            }
+        ),
+        help_text="Automatically updates the vehicle's odometer when higher than the previous reading.",
     )
 
     remarks = forms.CharField(
         required=False,
         widget=forms.Textarea(
             attrs={
-                "class": "form-control",
+                "class": TEXTAREA_CLASS,
                 "rows": 3,
                 "placeholder": "Customer complaints, notes for the workshop (optional)",
             }
@@ -45,17 +60,17 @@ class JobCardForm(forms.Form):
 
 
 class JobCardEditForm(JobCardForm):
-    """
-    Edit an existing job card. Services already on the card stay selectable
-    even if they have since been deactivated, and a service can't be unticked
-    once work on it has started.
-    """
+    """Edit an existing job card while keeping active/in-progress services protected."""
 
     def __init__(self, *args, job_card, **kwargs):
         super().__init__(*args, **kwargs)
         self.job_card = job_card
 
-        current_ids = [line.service_id for line in job_card.services.all()]
+        current_ids = list(
+            job_card.services.filter(is_active=True).values_list(
+                "service_id", flat=True
+            )
+        )
 
         self.fields["services"].queryset = Service.objects.filter(
             Q(is_active=True) | Q(pk__in=current_ids)
@@ -64,6 +79,7 @@ class JobCardEditForm(JobCardForm):
         if not self.is_bound:
             self.initial.setdefault("services", current_ids)
             self.initial.setdefault("priority", job_card.priority)
+            self.initial.setdefault("odometer_reading", job_card.odometer_reading)
             self.initial.setdefault("remarks", job_card.remarks)
 
     def clean_services(self):
@@ -98,7 +114,7 @@ class StatusForm(forms.Form):
         required=False,
         max_length=500,
     )
-    
+
 
 class JobCardFilterForm(forms.Form):
     """Search / status / date range filters on the job card list (GET)."""
@@ -112,12 +128,12 @@ class JobCardFilterForm(forms.Form):
 
     date_from = forms.DateField(
         required=False,
-        widget=forms.DateInput(attrs={"type": "date", "class": "form-control"}),
+        widget=forms.DateInput(attrs={"type": "date", "class": INPUT_CLASS}),
     )
 
     date_to = forms.DateField(
         required=False,
-        widget=forms.DateInput(attrs={"type": "date", "class": "form-control"}),
+        widget=forms.DateInput(attrs={"type": "date", "class": INPUT_CLASS}),
     )
 
     def clean(self):

@@ -16,8 +16,6 @@ class VehicleAdmin(admin.ModelAdmin):
     )
 
     search_fields = (
-        "full_name",
-        "phone_number",
         "registration_number",
         "make",
         "model",
