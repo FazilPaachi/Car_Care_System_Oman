@@ -67,7 +67,7 @@
                 </p>
                 <p class="mt-1 text-xs text-slate-500">
                     {% if job_card.vehicle.fuel_type %}{{ job_card.vehicle.get_fuel_type_display }}{% endif %}
-                    {% if job_card.vehicle.odometer_reading is not None %} · {{ job_card.vehicle.odometer_reading }} km{% endif %}
+                    {% if job_card.odometer_reading is not None %} · Check-in: {{ job_card.odometer_reading }} km{% elif job_card.vehicle.odometer_reading is not None %} · {{ job_card.vehicle.odometer_reading }} km{% endif %}
                 </p>
             </div>
         </div>

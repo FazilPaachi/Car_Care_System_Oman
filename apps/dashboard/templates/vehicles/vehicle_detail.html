@@ -123,6 +123,7 @@
                                 <tr>
                                     <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Job No.</th>
                                     <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Date</th>
+                                    <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Odometer</th>
                                     <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Priority</th>
                                     <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">Action</th>
                                 </tr>
@@ -137,6 +138,9 @@
                                         </td>
                                         <td class="whitespace-nowrap px-5 py-3.5 text-slate-600">
                                             {{ job.created_at|date:"d M Y" }}
+                                        </td>
+                                        <td class="whitespace-nowrap px-5 py-3.5 text-slate-700 font-medium">
+                                            {% if job.odometer_reading is not None %}{{ job.odometer_reading }} km{% else %}—{% endif %}
                                         </td>
                                         <td class="whitespace-nowrap px-5 py-3.5">
                                             {% include "components/priority_badge.html" with priority=job.priority label=job.get_priority_display %}

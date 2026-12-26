@@ -24,6 +24,7 @@
                         <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Service Name</th>
                         <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Description</th>
                         <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Est. Duration</th>
+                        <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">Base Price</th>
                         <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Status</th>
                         <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">Actions</th>
                     </tr>
@@ -39,6 +40,9 @@
                             </td>
                             <td class="whitespace-nowrap px-5 py-3.5 text-slate-700">
                                 {{ service.estimated_duration }} min
+                            </td>
+                            <td class="whitespace-nowrap px-5 py-3.5 text-right font-medium text-slate-900">
+                                ₹{{ service.base_price|floatformat:2 }}
                             </td>
                             <td class="whitespace-nowrap px-5 py-3.5">
                                 {% if service.is_active %}

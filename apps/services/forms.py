@@ -12,6 +12,7 @@ class ServiceForm(forms.ModelForm):
             "name",
             "description",
             "estimated_duration",
+            "base_price",
         )
 
         widgets = {
@@ -33,6 +34,14 @@ class ServiceForm(forms.ModelForm):
                     "class": INPUT_CLASS,
                     "min": 1,
                     "placeholder": "30",
+                }
+            ),
+            "base_price": forms.NumberInput(
+                attrs={
+                    "class": INPUT_CLASS,
+                    "min": "0",
+                    "step": "0.01",
+                    "placeholder": "0.00",
                 }
             ),
         }

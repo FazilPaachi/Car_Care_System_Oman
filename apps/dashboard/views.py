@@ -1,6 +1,7 @@
 from django.shortcuts import render
 from django.utils import timezone
 
+from apps.billing.selectors import get_billing_summary
 from apps.customers.models import Customer
 from apps.jobcards.choices import JobCardStatus, JobStatus
 from apps.jobcards.selectors import (
@@ -31,6 +32,8 @@ def dashboard(request):
         for job in recent_jobs:
             job.job_status_label = JobCardStatus(job.job_status).label
 
+        billing = get_billing_summary()
+
         context = {
             "is_mechanic_dashboard": False,
             "customer_count": Customer.objects.filter(is_active=True).count(),
@@ -47,6 +50,8 @@ def dashboard(request):
             "completed_jobs_count": all_jobs.filter(
                 job_status=JobCardStatus.COMPLETED
             ).count(),
+            "total_collected": billing["total_collected"],
+            "total_outstanding": billing["total_outstanding"],
             "recent_jobs": recent_jobs,
         }
 

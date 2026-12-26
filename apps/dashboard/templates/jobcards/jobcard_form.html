@@ -63,8 +63,14 @@
                 {% endfor %}
             </div>
 
-            <div class="max-w-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                 {% include "components/form_field.html" with field=form.priority %}
+                <div>
+                    {% include "components/form_field.html" with field=form.odometer_reading %}
+                    {% if vehicle.odometer_reading is not None %}
+                        <p class="mt-1 text-xs text-slate-500">Last recorded: {{ vehicle.odometer_reading }} km</p>
+                    {% endif %}
+                </div>
             </div>
 
             {% include "components/form_field.html" with field=form.remarks %}

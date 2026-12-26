@@ -216,6 +216,25 @@
         </a>
     </div>
 
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 mb-8">
+        <a href="{% url 'billing:list' %}"
+           class="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm hover:border-emerald-300 transition">
+            <div>
+                <p class="text-sm font-medium text-slate-500">Total Collected</p>
+                <p class="mt-1 text-2xl font-bold tracking-tight text-emerald-700">₹{{ total_collected|floatformat:2 }}</p>
+            </div>
+            <span class="text-xs font-semibold text-emerald-700 bg-emerald-50 rounded-full px-3 py-1">Billing →</span>
+        </a>
+        <a href="{% url 'billing:list' %}?status=UNPAID"
+           class="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm hover:border-amber-300 transition">
+            <div>
+                <p class="text-sm font-medium text-slate-500">Outstanding Balance</p>
+                <p class="mt-1 text-2xl font-bold tracking-tight text-amber-700">₹{{ total_outstanding|floatformat:2 }}</p>
+            </div>
+            <span class="text-xs font-semibold text-amber-800 bg-amber-50 rounded-full px-3 py-1">View Unpaid →</span>
+        </a>
+    </div>
+
     <div class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
         <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
             <div>

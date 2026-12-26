@@ -7,6 +7,7 @@ class ServiceAdmin(admin.ModelAdmin):
     list_display = (
         "name",
         "estimated_duration",
+        "base_price",
         "is_active",
     )
 

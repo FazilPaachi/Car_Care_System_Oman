@@ -159,3 +159,28 @@ class JobCardTests(TestCase):
         self.assertEqual(counts["ALL"], 2)
         self.assertEqual(counts[JobStatus.IN_PROGRESS.value], 1)
         self.assertEqual(counts[JobStatus.NOT_STARTED.value], 1)
+
+    def test_odometer_history_syncs_vehicle_when_higher(self):
+        self.vehicle.odometer_reading = 45000
+        self.vehicle.save()
+
+        jc1 = create_job_card(
+            vehicle=self.vehicle,
+            services=[self.oil],
+            priority=Priority.NORMAL,
+            odometer_reading=46200,
+        )
+        self.vehicle.refresh_from_db()
+        self.assertEqual(jc1.odometer_reading, 46200)
+        self.assertEqual(self.vehicle.odometer_reading, 46200)
+
+        # Lower reading is preserved on the job card without rolling back vehicle
+        jc2 = create_job_card(
+            vehicle=self.vehicle,
+            services=[self.brake],
+            priority=Priority.NORMAL,
+            odometer_reading=45500,
+        )
+        self.vehicle.refresh_from_db()
+        self.assertEqual(jc2.odometer_reading, 45500)
+        self.assertEqual(self.vehicle.odometer_reading, 46200)

@@ -56,6 +56,7 @@ class JobCardCreateView(StaffRequiredMixin, FormView):
             services=form.cleaned_data["services"],
             priority=form.cleaned_data["priority"],
             remarks=form.cleaned_data["remarks"],
+            odometer_reading=form.cleaned_data["odometer_reading"],
         )
 
         messages.success(
@@ -109,6 +110,7 @@ class JobCardEditView(StaffRequiredMixin, FormView):
                 services=form.cleaned_data["services"],
                 priority=form.cleaned_data["priority"],
                 remarks=form.cleaned_data["remarks"],
+                odometer_reading=form.cleaned_data["odometer_reading"],
             )
         except ValidationError as error:
             form.add_error("services", error)
@@ -209,6 +211,44 @@ class JobCardDetailView(DetailView):
             for line in all_lines
         )
 
+        invoice = None
+        notification_form = None
+        notification_logs = []
+        if user.can_manage_jobs:
+            from apps.billing.models import Invoice
+            from apps.notifications.forms import SendNotificationForm
+            from apps.notifications.models import (
+                NotificationChannel,
+                NotificationEvent,
+                NotificationLog,
+            )
+            from apps.notifications.services import build_default_message
+
+            invoice = Invoice.objects.filter(
+                job_card=self.object, is_active=True
+            ).first()
+            default_event = (
+                NotificationEvent.READY_FOR_PICKUP
+                if status == JobCardStatus.COMPLETED
+                else NotificationEvent.JOB_CREATED
+            )
+            default_subject, default_body = build_default_message(
+                self.object, default_event
+            )
+            notification_form = SendNotificationForm(
+                initial={
+                    "channel": NotificationChannel.WHATSAPP,
+                    "event": default_event,
+                    "subject": default_subject,
+                    "message": default_body,
+                }
+            )
+            notification_logs = list(
+                NotificationLog.objects.filter(job_card=self.object)
+                .select_related("sent_by")
+                .order_by("-created_at")[:5]
+            )
+
         context["lines"] = lines
         context["status_logs"] = status_logs[:20]
         context["overall_status"] = status
@@ -216,6 +256,9 @@ class JobCardDetailView(DetailView):
         context["can_manage"] = user.can_manage_jobs
         context["can_cancel"] = can_cancel
         context["technicians"] = get_mechanics() if user.can_manage_jobs else []
+        context["invoice"] = invoice
+        context["notification_form"] = notification_form
+        context["notification_logs"] = notification_logs
 
         return context
 

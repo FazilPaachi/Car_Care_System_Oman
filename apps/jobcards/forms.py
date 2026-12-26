@@ -11,7 +11,7 @@ from .services import blocked_removals
 
 class ServiceChoiceField(forms.ModelMultipleChoiceField):
     def label_from_instance(self, obj):
-        return f"{obj.name} ({obj.estimated_duration} min)"
+        return f"{obj.name} ({obj.estimated_duration} min · ₹{obj.base_price})"
 
 
 class JobCardForm(forms.Form):
@@ -27,6 +27,20 @@ class JobCardForm(forms.Form):
         choices=Priority.choices,
         initial=Priority.NORMAL,
         widget=forms.Select(attrs={"class": SELECT_CLASS}),
+    )
+
+    odometer_reading = forms.IntegerField(
+        required=False,
+        min_value=0,
+        label="Odometer Reading (km)",
+        widget=forms.NumberInput(
+            attrs={
+                "class": INPUT_CLASS,
+                "min": 0,
+                "placeholder": "e.g. 45200",
+            }
+        ),
+        help_text="Automatically updates the vehicle's odometer when higher than the previous reading.",
     )
 
     remarks = forms.CharField(
@@ -46,11 +60,7 @@ class JobCardForm(forms.Form):
 
 
 class JobCardEditForm(JobCardForm):
-    """
-    Edit an existing job card. Active services already on the card stay
-    selectable even if deactivated in the catalog, and a service can't be
-    unticked once work on it has started.
-    """
+    """Edit an existing job card while keeping active/in-progress services protected."""
 
     def __init__(self, *args, job_card, **kwargs):
         super().__init__(*args, **kwargs)
@@ -69,6 +79,7 @@ class JobCardEditForm(JobCardForm):
         if not self.is_bound:
             self.initial.setdefault("services", current_ids)
             self.initial.setdefault("priority", job_card.priority)
+            self.initial.setdefault("odometer_reading", job_card.odometer_reading)
             self.initial.setdefault("remarks", job_card.remarks)
 
     def clean_services(self):

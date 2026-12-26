@@ -29,6 +29,18 @@
         </a>
 
         {% if can_manage %}
+            {% if invoice %}
+                <a href="{% url 'billing:detail' invoice.pk %}"
+                   class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 transition">
+                    Invoice {{ invoice.invoice_number }}
+                </a>
+            {% else %}
+                <a href="{% url 'billing:create' job_card.pk %}"
+                   class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-600 transition">
+                    Create Invoice
+                </a>
+            {% endif %}
+
             <a href="{% url 'jobcards:edit' job_card.pk %}"
                class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition">
                 Edit Job Card
@@ -67,8 +79,10 @@
                 {{ job_card.vehicle.make }} {{ job_card.vehicle.model }}
                 {% if job_card.vehicle.manufacture_year %} · {{ job_card.vehicle.manufacture_year }}{% endif %}
             </p>
-            {% if job_card.vehicle.odometer_reading is not None %}
-                <p class="mt-1 text-xs text-slate-500">Odometer: {{ job_card.vehicle.odometer_reading }} km</p>
+            {% if job_card.odometer_reading is not None %}
+                <p class="mt-1 text-xs font-medium text-slate-700">Check-in Odometer: {{ job_card.odometer_reading }} km</p>
+            {% elif job_card.vehicle.odometer_reading is not None %}
+                <p class="mt-1 text-xs text-slate-500">Last Odometer: {{ job_card.vehicle.odometer_reading }} km</p>
             {% endif %}
             {% if can_manage %}
                 <a href="{% url 'vehicles:detail' job_card.vehicle.pk %}"
@@ -82,6 +96,57 @@
             <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Customer / Workshop Remarks</h2>
             <p class="text-sm text-slate-700 leading-relaxed whitespace-pre-line">{{ job_card.remarks|default:"No remarks added." }}</p>
         </div>
+
+        {% if can_manage and notification_form %}
+            <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">Notify Customer</h2>
+                <form method="post" action="{% url 'notifications:send' job_card.pk %}" class="space-y-3">
+                    {% csrf_token %}
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Channel</label>
+                        {{ notification_form.channel }}
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Event</label>
+                        {{ notification_form.event }}
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Message</label>
+                        {{ notification_form.message }}
+                    </div>
+                    <button type="submit"
+                            class="w-full rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-600 transition">
+                        Send / Log Notification
+                    </button>
+                </form>
+
+                {% if notification_logs %}
+                    <div class="mt-4 pt-4 border-t border-slate-100 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Recent Alerts</p>
+                            <a href="{% url 'notifications:list' %}" class="text-[11px] font-medium text-indigo-600 hover:text-indigo-800">All →</a>
+                        </div>
+                        {% for log in notification_logs %}
+                            <div class="rounded-lg bg-slate-50 p-2.5 text-xs border border-slate-100">
+                                <div class="flex items-center justify-between font-medium text-slate-800">
+                                    <span>{{ log.get_channel_display }} · {{ log.get_event_display }}</span>
+                                    <span class="text-[10px] uppercase {% if log.status == 'SENT' %}text-emerald-700{% elif log.status == 'FAILED' %}text-rose-700{% else %}text-amber-700{% endif %}">
+                                        {{ log.status }}
+                                    </span>
+                                </div>
+                                <p class="mt-1 text-slate-500 text-[11px]">{{ log.created_at|date:"d M, H:i" }}</p>
+                                {% if log.whatsapp_url %}
+                                    <a href="{{ log.whatsapp_url }}" target="_blank" rel="noopener noreferrer"
+                                       class="mt-1.5 inline-flex items-center rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700">
+                                        Open in WhatsApp →
+                                    </a>
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            </div>
+        {% endif %}
     </div>
 
     <!-- Main Column: Services & Audit Log -->
@@ -104,6 +169,7 @@
                                 <h3 class="text-sm font-semibold text-slate-900">{{ line.service.name }}</h3>
                                 <p class="text-xs text-slate-500 mt-0.5">
                                     Est. {{ line.service.estimated_duration }} min
+                                    {% if can_manage %} · ₹{{ line.unit_price|floatformat:2 }}{% endif %}
                                     {% if line.started_at %} · Started {{ line.started_at|date:"d M, H:i" }}{% endif %}
                                     {% if line.completed_at %} · Done {{ line.completed_at|date:"d M, H:i" }}{% endif %}
                                 </p>

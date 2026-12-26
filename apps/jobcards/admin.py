@@ -15,6 +15,7 @@ class JobCardAdmin(admin.ModelAdmin):
         "customer",
         "vehicle",
         "priority",
+        "odometer_reading",
         "is_active",
         "created_at",
     )
