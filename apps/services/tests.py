@@ -26,11 +26,13 @@ class ServiceTests(TestCase):
                 "name": "3D Wheel Alignment",
                 "description": "Front & rear alignment",
                 "estimated_duration": 50,
+                "base_price": "750.00",
             },
         )
         self.assertEqual(response.status_code, 302)
         service.refresh_from_db()
         self.assertEqual(service.name, "3D Wheel Alignment")
+        self.assertEqual(str(service.base_price), "750.00")
 
         toggle = self.client.post(
             reverse("services:toggle_active", kwargs={"pk": service.pk})
