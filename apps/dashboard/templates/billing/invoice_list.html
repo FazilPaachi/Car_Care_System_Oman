@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load workshop_tags %}
 
 {% block title %}Invoices{% endblock %}
 
@@ -6,41 +7,69 @@
 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
     <div>
         <h1 class="text-2xl font-bold tracking-tight text-slate-900">Invoices & Billing</h1>
-        <p class="mt-1 text-sm text-slate-500">Track GST invoices, parts/labor totals, and customer payments.</p>
+        <p class="mt-1 text-sm text-slate-500">Track job card {{ workshop.tax_label }} invoices, quick counter sales, and payments.</p>
     </div>
-    <a href="{% url 'jobcards:list' %}"
-       class="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition">
-        Open Job Cards
-    </a>
+    <div class="flex flex-wrap gap-2">
+        <a href="{% url 'dailyclosing:quick_sale' %}"
+           class="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 transition">
+            + Quick Sale
+        </a>
+        <a href="{% url 'jobcards:list' %}"
+           class="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition">
+            Open Job Cards
+        </a>
+    </div>
 </div>
 
 <!-- Revenue Summary -->
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <p class="text-sm font-medium text-slate-500">Total Collected</p>
-        <p class="mt-2 text-3xl font-bold tracking-tight text-emerald-700">₹{{ total_collected|floatformat:2 }}</p>
+        <p class="mt-2 text-3xl font-bold tracking-tight text-emerald-700">{{ total_collected|money }}</p>
     </div>
     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <p class="text-sm font-medium text-slate-500">Outstanding Balance</p>
-        <p class="mt-2 text-3xl font-bold tracking-tight text-amber-700">₹{{ total_outstanding|floatformat:2 }}</p>
+        <p class="mt-2 text-3xl font-bold tracking-tight text-amber-700">{{ total_outstanding|money }}</p>
     </div>
 </div>
 
-<!-- Status filter pills -->
-<div class="mb-4 flex flex-wrap gap-2">
-    <a href="{% querystring status=None page=None %}"
-       class="rounded-full px-3.5 py-1.5 text-xs font-semibold transition {% if not current_status %}bg-slate-900 text-white shadow-sm{% else %}bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50{% endif %}">
-        All
-    </a>
-    {% for value, label in status_choices %}
-        <a href="{% querystring status=value page=None %}"
-           class="rounded-full px-3.5 py-1.5 text-xs font-semibold transition {% if current_status == value %}bg-slate-900 text-white shadow-sm{% else %}bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50{% endif %}">
-            {{ label }}
+<!-- Filters -->
+<div class="mb-4 flex flex-col gap-3">
+    <div class="flex flex-wrap gap-2 items-center">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 mr-1">Status:</span>
+        <a href="{% querystring status=None page=None %}"
+           class="rounded-full px-3.5 py-1.5 text-xs font-semibold transition {% if not current_status %}bg-slate-900 text-white shadow-sm{% else %}bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50{% endif %}">
+            All
         </a>
-    {% endfor %}
+        {% for value, label in status_choices %}
+            <a href="{% querystring status=value page=None %}"
+               class="rounded-full px-3.5 py-1.5 text-xs font-semibold transition {% if current_status == value %}bg-slate-900 text-white shadow-sm{% else %}bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50{% endif %}">
+                {{ label }}
+            </a>
+        {% endfor %}
+    </div>
+    <div class="flex flex-wrap gap-2 items-center">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 mr-1">Type:</span>
+        <a href="{% querystring sale_type=None page=None %}"
+           class="rounded-full px-3 py-1 text-xs font-semibold transition {% if not current_sale_type %}bg-indigo-600 text-white shadow-sm{% else %}bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50{% endif %}">
+            All Types
+        </a>
+        {% for value, label in sale_type_choices %}
+            <a href="{% querystring sale_type=value page=None %}"
+               class="rounded-full px-3 py-1 text-xs font-semibold transition {% if current_sale_type == value %}bg-indigo-600 text-white shadow-sm{% else %}bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50{% endif %}">
+                {{ label }}
+            </a>
+        {% endfor %}
+        {% if current_date %}
+            <a href="{% querystring date=None page=None %}"
+               class="ml-auto inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">
+                Date: {{ current_date }} ×
+            </a>
+        {% endif %}
+    </div>
 </div>
 
-{% include "components/search_bar.html" with search_placeholder="Search by invoice number, job number, customer, or plate" %}
+{% include "components/search_bar.html" with search_placeholder="Search by invoice #, bill #, job #, customer, phone, or plate" %}
 
 {% if invoices %}
     <div class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
@@ -48,8 +77,8 @@
             <table class="min-w-full divide-y divide-slate-200 text-sm">
                 <thead class="bg-slate-50">
                     <tr>
-                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Invoice</th>
-                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Job / Vehicle</th>
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Invoice / Bill</th>
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Type / Vehicle</th>
                         <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Customer</th>
                         <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">Total</th>
                         <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">Balance</th>
@@ -61,36 +90,53 @@
                     {% for inv in invoices %}
                         <tr class="hover:bg-slate-50 transition">
                             <td class="whitespace-nowrap px-5 py-3.5">
-                                <a href="{% url 'billing:detail' inv.pk %}" class="font-semibold text-indigo-600 hover:text-indigo-800">
+                                <a href="{% url 'billing:detail' inv.pk %}" class="font-semibold text-indigo-600 hover:text-indigo-800 font-mono">
                                     {{ inv.invoice_number }}
                                 </a>
-                                <div class="text-xs text-slate-500">{{ inv.created_at|date:"d M Y" }}</div>
+                                {% if inv.external_bill_no %}
+                                    <span class="ml-1 text-xs font-mono text-slate-500">#{{ inv.external_bill_no }}</span>
+                                {% endif %}
+                                <div class="text-xs text-slate-500">{{ inv.sale_date|date:"d M Y" }}</div>
                             </td>
                             <td class="px-5 py-3.5">
-                                <a href="{% url 'jobcards:detail' inv.job_card.pk %}" class="font-medium text-slate-900 hover:text-indigo-600">
-                                    {{ inv.job_card.job_number }}
-                                </a>
-                                <div class="text-xs font-mono text-slate-500">{{ inv.job_card.vehicle.registration_number }}</div>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">{{ inv.get_sale_type_display }}</span>
+                                    {% if inv.is_internal_garage %}
+                                        <span class="inline-flex items-center rounded-md bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-700">Garage</span>
+                                    {% endif %}
+                                </div>
+                                {% if inv.job_card %}
+                                    <a href="{% url 'jobcards:detail' inv.job_card.pk %}" class="text-xs font-medium text-indigo-600 hover:text-indigo-800">
+                                        {{ inv.job_card.job_number }}
+                                    </a>
+                                    <span class="text-xs font-mono text-slate-500">· {{ inv.job_card.vehicle.registration_number }}</span>
+                                {% elif inv.display_vehicle %}
+                                    <div class="text-xs font-mono text-slate-500 mt-0.5">{{ inv.display_vehicle }}{% if inv.vehicle_make %} · {{ inv.vehicle_make }}{% endif %}</div>
+                                {% endif %}
                             </td>
                             <td class="px-5 py-3.5">
-                                <div class="font-medium text-slate-900">{{ inv.customer.full_name }}</div>
-                                <div class="text-xs text-slate-500">{{ inv.customer.phone_number }}</div>
+                                <div class="font-medium text-slate-900">{{ inv.display_customer }}</div>
+                                {% if inv.display_phone %}
+                                    <div class="text-xs text-slate-500">{{ inv.display_phone }}</div>
+                                {% endif %}
                             </td>
                             <td class="whitespace-nowrap px-5 py-3.5 text-right font-semibold text-slate-900">
-                                ₹{{ inv.total_amount|floatformat:2 }}
+                                {% if inv.is_internal_garage %}—{% else %}{{ inv.total_amount|money }}{% endif %}
                             </td>
                             <td class="whitespace-nowrap px-5 py-3.5 text-right text-slate-700">
-                                ₹{{ inv.balance_due|floatformat:2 }}
+                                {% if inv.is_internal_garage %}—{% else %}{{ inv.balance_due|money }}{% endif %}
                             </td>
                             <td class="whitespace-nowrap px-5 py-3.5">
-                                {% if inv.payment_status == "PAID" %}
-                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">Paid</span>
+                                {% if inv.is_internal_garage %}
+                                    <span class="inline-flex items-center rounded-full bg-violet-50 px-2.5 py-0.5 text-xs font-semibold text-violet-700 ring-1 ring-inset ring-violet-600/20">Internal</span>
+                                {% elif inv.payment_status == "PAID" %}
+                                    <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">Paid</span>
                                 {% elif inv.payment_status == "PARTIAL" %}
-                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-inset ring-amber-600/20">Partial</span>
+                                    <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-inset ring-amber-600/20">Partial</span>
                                 {% elif inv.payment_status == "VOID" %}
-                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-500/20">Void</span>
+                                    <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-500/20">Void</span>
                                 {% else %}
-                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700 ring-1 ring-inset ring-rose-600/20">Unpaid</span>
+                                    <span class="inline-flex items-center rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700 ring-1 ring-inset ring-rose-600/20">Unpaid</span>
                                 {% endif %}
                             </td>
                             <td class="whitespace-nowrap px-5 py-3.5 text-right space-x-2">
@@ -112,7 +158,7 @@
 
     {% include "components/pagination.html" %}
 {% else %}
-    {% url 'jobcards:list' as jobs_url %}
-    {% include "components/empty_state.html" with title="No invoices yet" subtitle="Create an invoice from any job card to track parts, GST, and payments." cta_url=jobs_url cta_label="Go to Job Cards" %}
+    {% url 'dailyclosing:quick_sale' as qs_url %}
+    {% include "components/empty_state.html" with title="No invoices yet" subtitle="Create a quick counter sale or generate an invoice from any job card." cta_url=qs_url cta_label="+ Quick Sale" %}
 {% endif %}
 {% endblock %}

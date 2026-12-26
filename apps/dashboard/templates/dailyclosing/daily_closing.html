@@ -1,0 +1,323 @@
+{% extends "base.html" %}
+{% load workshop_tags %}
+
+{% block title %}Daily Closing · {{ target_date|date:"d M Y" }}{% endblock %}
+
+{% block content %}
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+    <div>
+        <div class="flex flex-wrap items-center gap-3">
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900">Daily Cash Closing</h1>
+            {% if closing and closing.is_closed %}
+                {% if closing.cash_variance == 0 %}
+                    <span class="rounded-full bg-emerald-50 px-3 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">Closed · Balanced</span>
+                {% elif closing.cash_variance < 0 %}
+                    <span class="rounded-full bg-rose-50 px-3 py-0.5 text-xs font-semibold text-rose-700 ring-1 ring-inset ring-rose-600/20">Closed · Short</span>
+                {% else %}
+                    <span class="rounded-full bg-amber-50 px-3 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-inset ring-amber-600/20">Closed · Excess</span>
+                {% endif %}
+            {% else %}
+                <span class="rounded-full bg-slate-100 px-3 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-500/20">Open</span>
+            {% endif %}
+        </div>
+        <p class="mt-1 text-sm text-slate-500">{{ target_date|date:"l, d F Y" }} · {{ summary.invoice_count }} bills recorded</p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+        <form method="get" class="flex items-center gap-2">
+            <input type="date" name="date" value="{{ target_date|date:'Y-m-d' }}"
+                   onchange="this.form.submit()"
+                   class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+        </form>
+        <a href="{% url 'dailyclosing:export_xlsx' target_date|date:'Y-m-d' %}"
+           class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 transition">
+            Export Excel (.xlsx)
+        </a>
+        <a href="{% url 'dailyclosing:print' target_date|date:'Y-m-d' %}" target="_blank"
+           class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition">
+            Print A4
+        </a>
+    </div>
+</div>
+
+<!-- Top Summary KPIs -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">Total Sales</p>
+        <p class="mt-1 text-2xl font-bold text-slate-900">{{ summary.total_sales|money }}</p>
+        <p class="mt-1 text-xs text-slate-500">Wash {{ summary.wash_sales_total|money_plain }} · Lube {{ summary.lube_sales_total|money_plain }}</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">Card / Bank Collected</p>
+        <p class="mt-1 text-2xl font-bold text-indigo-700">{{ summary.non_cash_collected_total|money }}</p>
+        <p class="mt-1 text-xs text-slate-500">Card {{ summary.card_collected_total|money_plain }} · Bank {{ summary.bank_collected_total|money_plain }}</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">Cash Expenses</p>
+        <p class="mt-1 text-2xl font-bold text-rose-700">{{ summary.cash_expenses_total|money }}</p>
+        <p class="mt-1 text-xs text-slate-500">Non-cash: {{ summary.non_cash_expenses_total|money_plain }}</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">Expected Cash</p>
+        <p class="mt-1 text-2xl font-bold text-emerald-700">{{ summary.expected_cash|money }}</p>
+        <p class="mt-1 text-xs text-slate-500">Opening + Cash Paid − Cash Exp</p>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <!-- Left: Reconciliation Breakdown -->
+    <div class="lg:col-span-6 space-y-6">
+        <div class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+            <div class="border-b border-slate-200 px-5 py-4 flex items-center justify-between">
+                <h2 class="text-base font-semibold text-slate-900">Sales & Cash Reconciliation</h2>
+                <a href="{% url 'dailyclosing:quick_sale' %}?date={{ target_date|date:'Y-m-d' }}" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800">+ Quick Sale</a>
+            </div>
+            <dl class="divide-y divide-slate-100 text-sm">
+                <div class="px-5 py-3 flex justify-between">
+                    <dt class="text-slate-600">Opening Cash Balance</dt>
+                    <dd class="font-medium text-slate-900 font-mono">{{ summary.opening_cash|money }}</dd>
+                </div>
+                <div class="px-5 py-3 flex justify-between">
+                    <dt class="text-slate-600">Wash Sales (incl. Lube wash add-ons)</dt>
+                    <dd class="font-medium text-slate-900 font-mono">{{ summary.wash_sales_total|money }}</dd>
+                </div>
+                <div class="px-5 py-3 flex justify-between">
+                    <dt class="text-slate-600">Lube Services (oil, filter, plug, labour, {{ workshop.tax_label }})</dt>
+                    <dd class="font-medium text-slate-900 font-mono">{{ summary.lube_sales_total|money }}</dd>
+                </div>
+                <div class="px-5 py-3 flex justify-between">
+                    <dt class="text-slate-600">Counter Material Sales</dt>
+                    <dd class="font-medium text-slate-900 font-mono">{{ summary.material_sales_total|money }}</dd>
+                </div>
+                <div class="px-5 py-3 flex justify-between">
+                    <dt class="text-slate-600">Job Card Invoices</dt>
+                    <dd class="font-medium text-slate-900 font-mono">{{ summary.jobcard_sales_total|money }}</dd>
+                </div>
+                <div class="px-5 py-3 flex justify-between bg-slate-50 font-bold">
+                    <dt class="text-slate-900">TOTAL SALES</dt>
+                    <dd class="text-slate-900 font-mono">{{ summary.total_sales|money }}</dd>
+                </div>
+                <div class="px-5 py-3 flex justify-between">
+                    <dt class="text-slate-600">Cash Payments Collected Today</dt>
+                    <dd class="font-semibold text-emerald-700 font-mono">+{{ summary.cash_collected_total|money }}</dd>
+                </div>
+                <div class="px-5 py-3 flex justify-between">
+                    <dt class="text-slate-600">Card / Bank / Other Paid Today</dt>
+                    <dd class="text-slate-700 font-mono">{{ summary.non_cash_collected_total|money }}</dd>
+                </div>
+                <div class="px-5 py-3 flex justify-between">
+                    <dt class="text-slate-600">Pending (Unpaid) Credit Bills Today</dt>
+                    <dd class="text-amber-700 font-mono">{{ summary.pending_credit_total|money }}</dd>
+                </div>
+                {% if summary.prior_day_collected_total > 0 %}
+                    <div class="px-5 py-3 flex justify-between">
+                        <dt class="text-slate-600">Prior-Day Pending Bills Collected Today</dt>
+                        <dd class="text-indigo-700 font-mono">{{ summary.prior_day_collected_total|money }}</dd>
+                    </div>
+                {% endif %}
+                <div class="px-5 py-3 flex justify-between">
+                    <dt class="text-slate-600">
+                        Less: Cash Expenses
+                        <a href="{% url 'dailyclosing:expenses' %}?date={{ target_date|date:'Y-m-d' }}" class="ml-1 text-xs text-indigo-600 hover:underline">(view)</a>
+                    </dt>
+                    <dd class="font-semibold text-rose-700 font-mono">-{{ summary.cash_expenses_total|money }}</dd>
+                </div>
+                <div class="px-5 py-3.5 flex justify-between bg-emerald-50/70 text-base font-bold">
+                    <dt class="text-emerald-900">EXPECTED CASH IN DRAWER</dt>
+                    <dd class="text-emerald-800 font-mono" id="expected-cash-val" data-val="{{ summary.expected_cash|money_plain }}">{{ summary.expected_cash|money }}</dd>
+                </div>
+                {% if summary.garage_wash_count > 0 %}
+                    <div class="px-5 py-2.5 flex justify-between text-xs text-violet-700 bg-violet-50/40">
+                        <dt>Internal Garage Washes (excluded from revenue)</dt>
+                        <dd class="font-semibold">{{ summary.garage_wash_count }} vehicles</dd>
+                    </div>
+                {% endif %}
+            </dl>
+        </div>
+
+        {% if summary.pending_invoices %}
+            <div class="rounded-xl border border-amber-200 bg-amber-50/40 shadow-sm overflow-hidden">
+                <div class="border-b border-amber-200 px-5 py-3 flex items-center justify-between">
+                    <h3 class="text-sm font-semibold text-amber-900">Pending / Unpaid Bills ({{ summary.pending_invoices|length }})</h3>
+                    <span class="text-xs font-bold text-amber-900">{{ summary.pending_credit_total|money }}</span>
+                </div>
+                <ul class="divide-y divide-amber-100 text-xs">
+                    {% for inv in summary.pending_invoices %}
+                        <li class="px-5 py-2.5 flex items-center justify-between">
+                            <div>
+                                <a href="{% url 'billing:detail' inv.pk %}" class="font-semibold font-mono text-indigo-700 hover:underline">
+                                    {{ inv.external_bill_no|default:inv.invoice_number }}
+                                </a>
+                                <span class="text-slate-600">· {{ inv.get_sale_type_display }} · {{ inv.display_customer }}</span>
+                            </div>
+                            <span class="font-semibold text-amber-900">{{ inv.balance_due|money }}</span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Right: Counted Cash Form / Closed Snapshot -->
+    <div class="lg:col-span-6 space-y-6">
+        {% if closing and closing.is_closed %}
+            <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+                <h2 class="text-base font-semibold text-slate-900">Day Closed</h2>
+                <div class="grid grid-cols-2 gap-4 text-sm">
+                    <div class="rounded-lg bg-slate-50 p-3.5">
+                        <p class="text-xs text-slate-500">Expected Cash</p>
+                        <p class="text-lg font-bold font-mono text-slate-900">{{ closing.expected_cash|money }}</p>
+                    </div>
+                    <div class="rounded-lg bg-slate-50 p-3.5">
+                        <p class="text-xs text-slate-500">Counted Cash</p>
+                        <p class="text-lg font-bold font-mono text-slate-900">{{ closing.counted_cash|money }}</p>
+                    </div>
+                </div>
+                <div class="rounded-lg p-4 flex items-center justify-between {% if closing.cash_variance == 0 %}bg-emerald-50 text-emerald-900 border border-emerald-200{% elif closing.cash_variance < 0 %}bg-rose-50 text-rose-900 border border-rose-200{% else %}bg-amber-50 text-amber-900 border border-amber-200{% endif %}">
+                    <span class="text-sm font-semibold">Variance ({{ closing.variance_label }})</span>
+                    <span class="text-xl font-bold font-mono">{{ closing.cash_variance|money }}</span>
+                </div>
+
+                {% if closing.bank_balance is not None or closing.custodian_cash_balance is not None %}
+                    <div class="border-t border-slate-100 pt-3 text-sm space-y-1">
+                        {% if closing.bank_balance is not None %}
+                            <p class="text-slate-600">Balance in <strong>{{ closing.bank_name|default:"Bank" }}</strong>: <span class="font-mono font-semibold text-slate-900">{{ closing.bank_balance|money }}</span></p>
+                        {% endif %}
+                        {% if closing.custodian_cash_balance is not None %}
+                            <p class="text-slate-600">Cash in Hand (<strong>{{ closing.custodian_name|default:"Custodian" }}</strong>): <span class="font-mono font-semibold text-slate-900">{{ closing.custodian_cash_balance|money }}</span></p>
+                        {% endif %}
+                    </div>
+                {% endif %}
+
+                {% if closing.notes %}
+                    <div class="border-t border-slate-100 pt-3 text-xs text-slate-600 whitespace-pre-line">
+                        <strong class="text-slate-800">Notes:</strong> {{ closing.notes }}
+                    </div>
+                {% endif %}
+
+                <p class="text-xs text-slate-400">
+                    Closed by {{ closing.closed_by|default:"—" }}{% if closing.closed_at %} on {{ closing.closed_at|date:"d M Y, H:i" }}{% endif %}.
+                </p>
+
+                {% if can_reopen %}
+                    <form method="post" action="{% url 'dailyclosing:reopen' closing.pk %}" class="border-t border-slate-200 pt-4 space-y-3">
+                        {% csrf_token %}
+                        <input type="text" name="reason" placeholder="Reason for reopening (optional)"
+                               class="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">
+                        <button type="submit"
+                                class="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-800 hover:bg-amber-100 transition">
+                            Reopen Day (Manager / Admin)
+                        </button>
+                    </form>
+                {% endif %}
+            </div>
+        {% else %}
+            <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+                <h2 class="text-base font-semibold text-slate-900 mb-1">Enter Counted Cash & Close Day</h2>
+                <p class="text-xs text-slate-500 mb-4">If there is a Short or Excess difference, enter a brief note explaining why before closing.</p>
+
+                <form method="post" class="space-y-4">
+                    {% csrf_token %}
+                    <input type="hidden" name="closing_date" value="{{ target_date|date:'Y-m-d' }}">
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        {% include "components/form_field.html" with field=form.opening_cash %}
+                        {% include "components/form_field.html" with field=form.counted_cash %}
+                    </div>
+
+                    <!-- Live Variance Indicator -->
+                    <div id="variance-banner" class="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 flex items-center justify-between text-sm">
+                        <span id="variance-label" class="font-medium text-slate-700">Difference (Counted − Expected)</span>
+                        <span id="variance-val" class="font-bold font-mono text-slate-900" data-decimals="{{ workshop.decimals }}" data-symbol="{{ workshop.currency_symbol }}">—</span>
+                    </div>
+
+                    <!-- Optional OMR Denomination Counter -->
+                    <details class="rounded-lg border border-slate-200 bg-slate-50/50 p-3">
+                        <summary class="cursor-pointer text-xs font-semibold text-indigo-700">Cash Denomination Helper (optional)</summary>
+                        <div class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                            <label class="space-y-1"><span>50 ×</span><input type="number" min="0" data-denom="50" class="w-full rounded border border-slate-300 bg-white px-2 py-1"></label>
+                            <label class="space-y-1"><span>20 ×</span><input type="number" min="0" data-denom="20" class="w-full rounded border border-slate-300 bg-white px-2 py-1"></label>
+                            <label class="space-y-1"><span>10 ×</span><input type="number" min="0" data-denom="10" class="w-full rounded border border-slate-300 bg-white px-2 py-1"></label>
+                            <label class="space-y-1"><span>5 ×</span><input type="number" min="0" data-denom="5" class="w-full rounded border border-slate-300 bg-white px-2 py-1"></label>
+                            <label class="space-y-1"><span>1 ×</span><input type="number" min="0" data-denom="1" class="w-full rounded border border-slate-300 bg-white px-2 py-1"></label>
+                            <label class="space-y-1"><span>0.500 ×</span><input type="number" min="0" data-denom="0.5" class="w-full rounded border border-slate-300 bg-white px-2 py-1"></label>
+                            <label class="space-y-1"><span>0.100 ×</span><input type="number" min="0" data-denom="0.1" class="w-full rounded border border-slate-300 bg-white px-2 py-1"></label>
+                            <div class="flex items-end">
+                                <button type="button" id="apply-denom-btn" class="w-full rounded bg-indigo-600 px-2 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700">Apply</button>
+                            </div>
+                        </div>
+                    </details>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-slate-100 pt-4">
+                        {% include "components/form_field.html" with field=form.bank_name %}
+                        {% include "components/form_field.html" with field=form.bank_balance %}
+                        {% include "components/form_field.html" with field=form.custodian_name %}
+                        {% include "components/form_field.html" with field=form.custodian_cash_balance %}
+                    </div>
+
+                    {% include "components/form_field.html" with field=form.notes %}
+
+                    <button type="submit"
+                            class="w-full rounded-lg bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-indigo-600 transition">
+                        Close Day & Lock Report
+                    </button>
+                </form>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const countedInput = document.getElementById("id_counted_cash");
+    const openingInput = document.getElementById("id_opening_cash");
+    const expectedEl = document.getElementById("expected-cash-val");
+    const varianceVal = document.getElementById("variance-val");
+    const varianceLabel = document.getElementById("variance-label");
+    const varianceBanner = document.getElementById("variance-banner");
+
+    if (countedInput && expectedEl && varianceVal) {
+        const decimals = parseInt(varianceVal.dataset.decimals || "3", 10);
+        const symbol = varianceVal.dataset.symbol || "OMR";
+        const baseExpected = parseFloat(expectedEl.dataset.val || "0") || 0;
+        const baseOpening = parseFloat((openingInput && openingInput.value) || "0") || 0;
+
+        const updateVariance = function () {
+            const currentOpening = parseFloat((openingInput && openingInput.value) || "0") || 0;
+            const adjustedExpected = baseExpected + (currentOpening - baseOpening);
+            const counted = parseFloat(countedInput.value || "0") || 0;
+            const diff = counted - adjustedExpected;
+            varianceVal.textContent = (diff > 0 ? "+" : "") + diff.toFixed(decimals) + " " + symbol;
+            if (Math.abs(diff) < 0.0005) {
+                varianceLabel.textContent = "Balanced";
+                varianceBanner.className = "rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 flex items-center justify-between text-sm text-emerald-900";
+            } else if (diff < 0) {
+                varianceLabel.textContent = "Shortage (note required)";
+                varianceBanner.className = "rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 flex items-center justify-between text-sm text-rose-900";
+            } else {
+                varianceLabel.textContent = "Excess (note required)";
+                varianceBanner.className = "rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 flex items-center justify-between text-sm text-amber-900";
+            }
+        };
+        countedInput.addEventListener("input", updateVariance);
+        if (openingInput) openingInput.addEventListener("input", updateVariance);
+        updateVariance();
+    }
+
+    const applyBtn = document.getElementById("apply-denom-btn");
+    if (applyBtn && countedInput) {
+        applyBtn.addEventListener("click", function () {
+            const decimals = varianceVal ? parseInt(varianceVal.dataset.decimals || "3", 10) : 3;
+            let sum = 0;
+            document.querySelectorAll("[data-denom]").forEach(function (inp) {
+                const denom = parseFloat(inp.dataset.denom);
+                const qty = parseInt(inp.value || "0", 10) || 0;
+                sum += denom * qty;
+            });
+            countedInput.value = sum.toFixed(decimals);
+            countedInput.dispatchEvent(new Event("input"));
+        });
+    }
+});
+</script>
+{% endblock %}

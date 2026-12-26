@@ -3,6 +3,7 @@ from django.utils import timezone
 
 from apps.billing.selectors import get_billing_summary
 from apps.customers.models import Customer
+from apps.dailyclosing.selectors import compute_daily_summary
 from apps.jobcards.choices import JobCardStatus, JobStatus
 from apps.jobcards.selectors import (
     get_job_cards,
@@ -27,12 +28,14 @@ def dashboard(request):
             "my_next_tasks": next_tasks,
         }
     else:
+        today = timezone.localdate()
         all_jobs = get_job_cards()
         recent_jobs = list(all_jobs[:6])
         for job in recent_jobs:
             job.job_status_label = JobCardStatus(job.job_status).label
 
         billing = get_billing_summary()
+        daily_summary = compute_daily_summary(today)
 
         context = {
             "is_mechanic_dashboard": False,
@@ -42,7 +45,7 @@ def dashboard(request):
                 customer__is_active=True,
             ).count(),
             "todays_jobs_count": all_jobs.filter(
-                created_at__date=timezone.localdate()
+                created_at__date=today
             ).count(),
             "in_progress_count": all_jobs.filter(
                 job_status=JobCardStatus.IN_PROGRESS
@@ -52,6 +55,8 @@ def dashboard(request):
             ).count(),
             "total_collected": billing["total_collected"],
             "total_outstanding": billing["total_outstanding"],
+            "daily_summary": daily_summary,
+            "today": today,
             "recent_jobs": recent_jobs,
         }
 

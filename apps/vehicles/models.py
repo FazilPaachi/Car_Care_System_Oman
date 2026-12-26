@@ -34,8 +34,13 @@ class Vehicle(BaseModel):
         db_index=True,
         help_text="Vehicle registration number",
     )
+    plate_code = models.CharField(
+        max_length=10,
+        blank=True,
+        help_text="Optional plate letter code (e.g. A, BB, HH)",
+    )
     make = models.CharField(max_length=50)
-    model = models.CharField(max_length=50)
+    model = models.CharField(max_length=50, blank=True)
     variant = models.CharField(max_length=50, blank=True)
 
     manufacture_year = models.PositiveSmallIntegerField(
@@ -57,6 +62,7 @@ class Vehicle(BaseModel):
     category = models.CharField(
         max_length=20,
         choices=VehicleCategory.choices,
+        blank=True,
     )
 
     fuel_type = models.CharField(

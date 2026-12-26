@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load workshop_tags %}
 
 {% block title %}{{ job_card.job_number }}{% endblock %}
 
@@ -169,7 +170,7 @@
                                 <h3 class="text-sm font-semibold text-slate-900">{{ line.service.name }}</h3>
                                 <p class="text-xs text-slate-500 mt-0.5">
                                     Est. {{ line.service.estimated_duration }} min
-                                    {% if can_manage %} · ₹{{ line.unit_price|floatformat:2 }}{% endif %}
+                                    {% if can_manage %} · {{ line.unit_price|money }}{% endif %}
                                     {% if line.started_at %} · Started {{ line.started_at|date:"d M, H:i" }}{% endif %}
                                     {% if line.completed_at %} · Done {{ line.completed_at|date:"d M, H:i" }}{% endif %}
                                 </p>

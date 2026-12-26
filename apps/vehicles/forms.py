@@ -21,7 +21,14 @@ class VehicleForm(forms.ModelForm):
             "registration_number": forms.TextInput(
                 attrs={
                     "class": INPUT_CLASS,
-                    "placeholder": "KL09AB1234",
+                    "placeholder": "31468 or KL09AB1234",
+                    "autocomplete": "off",
+                }
+            ),
+            "plate_code": forms.TextInput(
+                attrs={
+                    "class": INPUT_CLASS,
+                    "placeholder": "e.g. A, BB (optional)",
                     "autocomplete": "off",
                 }
             ),
@@ -29,7 +36,7 @@ class VehicleForm(forms.ModelForm):
                 attrs={"class": INPUT_CLASS, "placeholder": "Toyota"}
             ),
             "model": forms.TextInput(
-                attrs={"class": INPUT_CLASS, "placeholder": "Corolla"}
+                attrs={"class": INPUT_CLASS, "placeholder": "Corolla (optional)"}
             ),
             "variant": forms.TextInput(
                 attrs={"class": INPUT_CLASS, "placeholder": "VX (optional)"}

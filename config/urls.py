@@ -27,5 +27,6 @@ urlpatterns = [
     path("services/", include("apps.services.urls")),
     path("jobcards/", include("apps.jobcards.urls")),
     path("billing/", include("apps.billing.urls")),
+    path("closing/", include("apps.dailyclosing.urls")),
     path("notifications/", include("apps.notifications.urls")),
 ]

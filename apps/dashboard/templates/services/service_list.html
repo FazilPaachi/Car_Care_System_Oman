@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load workshop_tags %}
 
 {% block title %}Services{% endblock %}
 
@@ -42,7 +43,7 @@
                                 {{ service.estimated_duration }} min
                             </td>
                             <td class="whitespace-nowrap px-5 py-3.5 text-right font-medium text-slate-900">
-                                ₹{{ service.base_price|floatformat:2 }}
+                                {{ service.base_price|money }}
                             </td>
                             <td class="whitespace-nowrap px-5 py-3.5">
                                 {% if service.is_active %}

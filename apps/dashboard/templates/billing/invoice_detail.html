@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load workshop_tags %}
 
 {% block title %}{{ invoice.invoice_number }}{% endblock %}
 
@@ -10,7 +11,13 @@
         </a>
         <div class="mt-1 flex flex-wrap items-center gap-3">
             <h1 class="text-2xl font-bold tracking-tight text-slate-900 font-mono">{{ invoice.invoice_number }}</h1>
-            {% if invoice.payment_status == "PAID" %}
+            {% if invoice.external_bill_no %}
+                <span class="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-mono font-semibold text-slate-700">Bill #{{ invoice.external_bill_no }}</span>
+            {% endif %}
+            <span class="rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">{{ invoice.get_sale_type_display }}</span>
+            {% if invoice.is_internal_garage %}
+                <span class="inline-flex items-center rounded-full bg-violet-50 px-2.5 py-0.5 text-xs font-semibold text-violet-700 ring-1 ring-inset ring-violet-600/20">Internal Garage</span>
+            {% elif invoice.payment_status == "PAID" %}
                 <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">Paid</span>
             {% elif invoice.payment_status == "PARTIAL" %}
                 <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-inset ring-amber-600/20">Partially Paid</span>
@@ -21,15 +28,22 @@
             {% endif %}
         </div>
         <p class="mt-1 text-sm text-slate-500">
-            Job Card <a href="{% url 'jobcards:detail' invoice.job_card.pk %}" class="font-medium text-indigo-600 hover:text-indigo-800">{{ invoice.job_card.job_number }}</a>
-            · Issued {{ invoice.created_at|date:"d M Y, H:i" }}
+            {% if invoice.job_card %}
+                Job Card <a href="{% url 'jobcards:detail' invoice.job_card.pk %}" class="font-medium text-indigo-600 hover:text-indigo-800">{{ invoice.job_card.job_number }}</a> ·
+            {% else %}
+                Counter Sale ·
+            {% endif %}
+            Date {{ invoice.sale_date|date:"d M Y" }}
+            {% if invoice.tax_override %}
+                · <span class="font-medium text-amber-700">{{ workshop.tax_label }} manually adjusted</span>
+            {% endif %}
         </p>
     </div>
 
     <div class="flex flex-wrap gap-2">
         <a href="{% url 'billing:print' invoice.pk %}" target="_blank"
            class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-600 transition">
-            Print GST Invoice
+            Print {{ workshop.tax_label }} Invoice
         </a>
         {% if invoice.payment_status != "VOID" %}
             <button type="button" data-dialog-open="void-invoice-dialog"
@@ -41,12 +55,16 @@
 </div>
 
 <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
-    <!-- Left column: Line items + add part -->
+    <!-- Left column: Line items + Payments History + Add item -->
     <div class="lg:col-span-2 space-y-6">
         <div class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
             <div class="border-b border-slate-200 px-5 py-4 flex items-center justify-between">
                 <h2 class="text-base font-semibold text-slate-900">Invoice Line Items</h2>
-                <span class="text-xs text-slate-500">{{ invoice.customer.full_name }} · {{ invoice.job_card.vehicle.registration_number }}</span>
+                <span class="text-xs text-slate-500">
+                    {{ invoice.display_customer }}
+                    {% if invoice.display_vehicle %} · {{ invoice.display_vehicle }}{% endif %}
+                    {% if invoice.vehicle_make %} ({{ invoice.vehicle_make }}){% endif %}
+                </span>
             </div>
 
             <div class="overflow-x-auto">
@@ -54,7 +72,7 @@
                     <thead class="bg-slate-50">
                         <tr>
                             <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Description</th>
-                            <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Type</th>
+                            <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Category</th>
                             <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">Qty</th>
                             <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">Rate</th>
                             <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">Amount</th>
@@ -67,10 +85,10 @@
                         {% for item in invoice.items.all %}
                             <tr>
                                 <td class="px-5 py-3 font-medium text-slate-900">{{ item.description }}</td>
-                                <td class="px-5 py-3 text-xs text-slate-500">{{ item.get_item_type_display }}</td>
+                                <td class="px-5 py-3 text-xs text-slate-500">{{ item.get_item_category_display|default:item.get_item_type_display }}</td>
                                 <td class="px-5 py-3 text-right text-slate-700">{{ item.quantity|floatformat:2 }}</td>
-                                <td class="px-5 py-3 text-right text-slate-700">₹{{ item.unit_price|floatformat:2 }}</td>
-                                <td class="px-5 py-3 text-right font-semibold text-slate-900">₹{{ item.line_total|floatformat:2 }}</td>
+                                <td class="px-5 py-3 text-right text-slate-700">{{ item.unit_price|money }}</td>
+                                <td class="px-5 py-3 text-right font-semibold text-slate-900">{{ item.line_total|money }}</td>
                                 {% if invoice.is_editable %}
                                     <td class="px-4 py-3 text-right">
                                         <form method="post" action="{% url 'billing:item_remove' item.pk %}">
@@ -96,36 +114,93 @@
                 <div class="ml-auto max-w-xs space-y-2">
                     <div class="flex justify-between text-slate-600">
                         <span>Subtotal</span>
-                        <span>₹{{ invoice.subtotal|floatformat:2 }}</span>
+                        <span>{{ invoice.subtotal|money }}</span>
                     </div>
                     {% if invoice.discount_amount > 0 %}
                         <div class="flex justify-between text-emerald-700">
                             <span>Discount</span>
-                            <span>-₹{{ invoice.discount_amount|floatformat:2 }}</span>
+                            <span>-{{ invoice.discount_amount|money }}</span>
                         </div>
                     {% endif %}
-                    <div class="flex justify-between text-slate-600">
-                        <span>CGST ({{ invoice.half_tax_rate|floatformat:2 }}%)</span>
-                        <span>₹{{ invoice.half_tax_amount|floatformat:2 }}</span>
-                    </div>
-                    <div class="flex justify-between text-slate-600">
-                        <span>SGST ({{ invoice.half_tax_rate|floatformat:2 }}%)</span>
-                        <span>₹{{ invoice.half_tax_amount|floatformat:2 }}</span>
-                    </div>
+                    {% if workshop.tax_split %}
+                        <div class="flex justify-between text-slate-600">
+                            <span>CGST ({{ invoice.half_tax_rate|floatformat:2 }}%)</span>
+                            <span>{{ invoice.half_tax_amount|money }}</span>
+                        </div>
+                        <div class="flex justify-between text-slate-600">
+                            <span>SGST ({{ invoice.half_tax_rate|floatformat:2 }}%)</span>
+                            <span>{{ invoice.half_tax_amount|money }}</span>
+                        </div>
+                    {% else %}
+                        <div class="flex justify-between text-slate-600">
+                            <span>{{ workshop.tax_label }} ({{ invoice.tax_rate|floatformat:2 }}%){% if invoice.tax_override %} *{% endif %}</span>
+                            <span>{{ invoice.tax_amount|money }}</span>
+                        </div>
+                    {% endif %}
                     <div class="flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-slate-900">
                         <span>Grand Total</span>
-                        <span>₹{{ invoice.total_amount|floatformat:2 }}</span>
+                        <span>{{ invoice.total_amount|money }}</span>
                     </div>
                     <div class="flex justify-between text-emerald-700 font-medium">
                         <span>Amount Paid</span>
-                        <span>₹{{ invoice.amount_paid|floatformat:2 }}</span>
+                        <span>{{ invoice.amount_paid|money }}</span>
                     </div>
                     <div class="flex justify-between text-slate-900 font-semibold">
                         <span>Balance Due</span>
-                        <span>₹{{ invoice.balance_due|floatformat:2 }}</span>
+                        <span>{{ invoice.balance_due|money }}</span>
                     </div>
                 </div>
             </div>
+        </div>
+
+        <!-- Payment History Ledger -->
+        <div class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+            <div class="border-b border-slate-200 px-5 py-4 flex items-center justify-between">
+                <h2 class="text-base font-semibold text-slate-900">Payment History</h2>
+                <span class="text-xs text-slate-500">{{ invoice.payments.all|length }} entr{{ invoice.payments.all|length|pluralize:"y,ies" }}</span>
+            </div>
+            {% if invoice.payments.all %}
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-slate-200 text-sm">
+                        <thead class="bg-slate-50">
+                            <tr>
+                                <th class="px-5 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Date</th>
+                                <th class="px-5 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Method</th>
+                                <th class="px-5 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Reference</th>
+                                <th class="px-5 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">By</th>
+                                <th class="px-5 py-2.5 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">Amount</th>
+                                {% if can_reverse_payment and invoice.payment_status != "VOID" %}
+                                    <th class="px-4 py-2.5"></th>
+                                {% endif %}
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 bg-white">
+                            {% for p in invoice.payments.all %}
+                                <tr>
+                                    <td class="px-5 py-2.5 text-slate-700">{{ p.payment_date|date:"d M Y" }}</td>
+                                    <td class="px-5 py-2.5 font-medium text-slate-900">{{ p.get_payment_method_display }}</td>
+                                    <td class="px-5 py-2.5 text-xs text-slate-500 font-mono">{{ p.reference|default:"—" }}</td>
+                                    <td class="px-5 py-2.5 text-xs text-slate-500">{{ p.recorded_by|default:"—" }}</td>
+                                    <td class="px-5 py-2.5 text-right font-semibold text-emerald-700">{{ p.amount|money }}</td>
+                                    {% if can_reverse_payment and invoice.payment_status != "VOID" %}
+                                        <td class="px-4 py-2.5 text-right">
+                                            <form method="post" action="{% url 'billing:payment_reverse' p.pk %}">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="reason" value="Reversed from invoice view">
+                                                <button type="submit" class="text-xs font-medium text-rose-600 hover:text-rose-800">
+                                                    Reverse
+                                                </button>
+                                            </form>
+                                        </td>
+                                    {% endif %}
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="px-5 py-6 text-sm text-slate-500">No payments recorded yet.</p>
+            {% endif %}
         </div>
 
         {% if invoice.is_editable %}
@@ -137,21 +212,25 @@
                         <label class="block text-xs font-medium text-slate-600 mb-1">Type</label>
                         {{ item_form.item_type }}
                     </div>
-                    <div class="sm:col-span-5">
+                    <div class="sm:col-span-3">
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Category</label>
+                        {{ item_form.item_category }}
+                    </div>
+                    <div class="sm:col-span-6">
                         <label class="block text-xs font-medium text-slate-600 mb-1">Description</label>
                         {{ item_form.description }}
                     </div>
-                    <div class="sm:col-span-2">
+                    <div class="sm:col-span-3">
                         <label class="block text-xs font-medium text-slate-600 mb-1">Qty</label>
                         {{ item_form.quantity }}
                     </div>
-                    <div class="sm:col-span-2">
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Unit ₹</label>
+                    <div class="sm:col-span-4">
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Unit ({{ workshop.currency_symbol }})</label>
                         {{ item_form.unit_price }}
                     </div>
-                    <div class="sm:col-span-12 flex justify-end pt-1">
+                    <div class="sm:col-span-5 flex justify-end pt-1">
                         <button type="submit"
-                                class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 transition">
+                                class="w-full sm:w-auto rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 transition">
                             + Add Line Item
                         </button>
                     </div>
@@ -169,6 +248,8 @@
                     {% csrf_token %}
                     {% include "components/form_field.html" with field=payment_form.amount %}
                     {% include "components/form_field.html" with field=payment_form.payment_method %}
+                    {% include "components/form_field.html" with field=payment_form.payment_date %}
+                    {% include "components/form_field.html" with field=payment_form.reference %}
                     <button type="submit"
                             class="w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 transition">
                         Record Payment
@@ -177,11 +258,18 @@
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                <h2 class="text-sm font-semibold text-slate-900 mb-3">GST, Discount & Notes</h2>
+                <h2 class="text-sm font-semibold text-slate-900 mb-3">{{ workshop.tax_label }}, Discount & Notes</h2>
                 <form method="post" action="{% url 'billing:update_terms' invoice.pk %}" class="space-y-4">
                     {% csrf_token %}
                     {% include "components/form_field.html" with field=terms_form.tax_rate %}
                     {% include "components/form_field.html" with field=terms_form.discount_amount %}
+                    {% if can_override_tax and terms_form.tax_override_amount %}
+                        <div class="rounded-lg border border-amber-200 bg-amber-50/50 p-3 space-y-3">
+                            <p class="text-[11px] font-semibold uppercase tracking-wider text-amber-800">Manager Override</p>
+                            {% include "components/form_field.html" with field=terms_form.tax_override_amount %}
+                            {% include "components/form_field.html" with field=terms_form.tax_override_note %}
+                        </div>
+                    {% endif %}
                     {% include "components/form_field.html" with field=terms_form.notes %}
                     <button type="submit"
                             class="w-full rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition">
@@ -191,10 +279,10 @@
             </div>
         {% else %}
             <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm text-sm">
-                <h2 class="text-sm font-semibold text-slate-900 mb-2">Payment Details</h2>
+                <h2 class="text-sm font-semibold text-slate-900 mb-2">Invoice Summary</h2>
                 <p class="text-slate-600">Status: <span class="font-semibold text-slate-900">{{ invoice.get_payment_status_display }}</span></p>
                 {% if invoice.payment_method %}
-                    <p class="mt-1 text-slate-600">Method: <span class="font-medium text-slate-900">{{ invoice.get_payment_method_display }}</span></p>
+                    <p class="mt-1 text-slate-600">Latest Method: <span class="font-medium text-slate-900">{{ invoice.get_payment_method_display }}</span></p>
                 {% endif %}
                 {% if invoice.paid_at %}
                     <p class="mt-1 text-slate-600">Paid on: <span class="font-medium text-slate-900">{{ invoice.paid_at|date:"d M Y, H:i" }}</span></p>

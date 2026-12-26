@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% load workshop_tags %}
+
+{% block title %}Closing History{% endblock %}
+
+{% block content %}
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+    <div>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900">Closing History</h1>
+        <p class="mt-1 text-sm text-slate-500">Review daily sales totals, expected vs counted cash, and export past reports.</p>
+    </div>
+    <a href="{% url 'dailyclosing:closing' %}"
+       class="inline-flex items-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition">
+        Today's Closing
+    </a>
+</div>
+
+{% if closings %}
+    <div class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-sm">
+                <thead class="bg-slate-50">
+                    <tr>
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Date</th>
+                        <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">Total Sales</th>
+                        <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">Card / Bank</th>
+                        <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">Cash Exp</th>
+                        <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">Expected</th>
+                        <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">Counted</th>
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Status</th>
+                        <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 bg-white">
+                    {% for c in closings %}
+                        <tr class="hover:bg-slate-50 transition">
+                            <td class="whitespace-nowrap px-5 py-3.5 font-semibold text-slate-900">{{ c.closing_date|date:"d M Y" }}</td>
+                            <td class="whitespace-nowrap px-5 py-3.5 text-right font-mono text-slate-900">{{ c.total_sales|money }}</td>
+                            <td class="whitespace-nowrap px-5 py-3.5 text-right font-mono text-slate-700">{{ c.card_collected_total|money }}</td>
+                            <td class="whitespace-nowrap px-5 py-3.5 text-right font-mono text-rose-700">{{ c.cash_expenses_total|money }}</td>
+                            <td class="whitespace-nowrap px-5 py-3.5 text-right font-mono text-slate-900">{{ c.expected_cash|money }}</td>
+                            <td class="whitespace-nowrap px-5 py-3.5 text-right font-mono text-slate-900">
+                                {% if c.counted_cash is not None %}{{ c.counted_cash|money }}{% else %}—{% endif %}
+                            </td>
+                            <td class="whitespace-nowrap px-5 py-3.5">
+                                {% if not c.is_closed %}
+                                    <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">Open</span>
+                                {% elif c.cash_variance == 0 %}
+                                    <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">Balanced</span>
+                                {% elif c.cash_variance < 0 %}
+                                    <span class="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700">Short {{ c.cash_variance|money_plain }}</span>
+                                {% else %}
+                                    <span class="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">Excess +{{ c.cash_variance|money_plain }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="whitespace-nowrap px-5 py-3.5 text-right space-x-2">
+                                <a href="{% url 'dailyclosing:closing' %}?date={{ c.closing_date|date:'Y-m-d' }}"
+                                   class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">View</a>
+                                <a href="{% url 'dailyclosing:export_xlsx' c.closing_date|date:'Y-m-d' %}"
+                                   class="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">.xlsx</a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% include "components/pagination.html" %}
+{% else %}
+    {% url 'dailyclosing:closing' as close_url %}
+    {% include "components/empty_state.html" with title="No closed days yet" subtitle="Close your first day to start building a cash reconciliation history." cta_url=close_url cta_label="Open Daily Closing" %}
+{% endif %}
+{% endblock %}

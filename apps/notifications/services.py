@@ -3,6 +3,8 @@ from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.utils import timezone
 
+from apps.core.currency import format_money
+
 from .models import (
     NotificationChannel,
     NotificationEvent,
@@ -15,22 +17,23 @@ def build_default_message(job_card, event):
     """Build a friendly, workshop-ready customer notification subject and body."""
     customer_name = job_card.customer.full_name
     reg = job_card.vehicle.registration_number
-    vehicle_label = f"{job_card.vehicle.make} {job_card.vehicle.model}"
+    vehicle_label = f"{job_card.vehicle.make} {job_card.vehicle.model}".strip()
     job_no = job_card.job_number
+    workshop_name = getattr(settings, "WORKSHOP_NAME", "Car Care Centre")
 
     invoice = getattr(job_card, "invoice", None)
 
     if event == NotificationEvent.READY_FOR_PICKUP:
         subject = f"Your vehicle {reg} is ready for pickup ({job_no})"
         amount_note = (
-            f" Total amount: ₹{invoice.total_amount} (Balance due: ₹{invoice.balance_due})."
+            f" Total amount: {format_money(invoice.total_amount)} (Balance due: {format_money(invoice.balance_due)})."
             if invoice
             else ""
         )
         body = (
             f"Hello {customer_name}, your {vehicle_label} ({reg}) "
             f"under job card {job_no} is ready for pickup.{amount_note} "
-            f"Thank you for choosing GarageOS!"
+            f"Thank you for choosing {workshop_name}!"
         )
     elif event == NotificationEvent.INVOICE_READY:
         subject = f"Invoice ready for {reg} ({job_no})"
@@ -38,7 +41,7 @@ def build_default_message(job_card, event):
             body = (
                 f"Hello {customer_name}, invoice {invoice.invoice_number} "
                 f"for your {vehicle_label} ({reg}) is ready. "
-                f"Total: ₹{invoice.total_amount}, Balance due: ₹{invoice.balance_due}."
+                f"Total: {format_money(invoice.total_amount)}, Balance due: {format_money(invoice.balance_due)}."
             )
         else:
             body = (

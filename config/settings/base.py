@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     'apps.services',
     'apps.vehicles',
     'apps.billing',
+    'apps.dailyclosing',
     'apps.notifications',
     'apps.core'
 
@@ -84,6 +85,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'apps.core.context_processors.workshop_settings',
             ],
         },
     },
@@ -93,18 +95,27 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 
 # Database
+# PostgreSQL by default; set DB_ENGINE=sqlite3 in .env for lightweight local dev/CI.
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": env("DB_NAME"),
-        "USER": env("DB_USER"),
-        "PASSWORD": env("DB_PASSWORD"),
-        "HOST": env("DB_HOST"),
-        "PORT": env("DB_PORT"),
+if env("DB_ENGINE", default="postgresql").lower() in ("sqlite", "sqlite3"):
+    DATABASES = {
+        'default': {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": env("DB_NAME", default=str(BASE_DIR / "db.sqlite3")),
+        }
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": env("DB_NAME"),
+            "USER": env("DB_USER"),
+            "PASSWORD": env("DB_PASSWORD"),
+            "HOST": env("DB_HOST"),
+            "PORT": env("DB_PORT"),
+        }
+    }
 
 
 # Password validation
@@ -131,11 +142,24 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'Asia/Kolkata'
+TIME_ZONE = env('TIME_ZONE', default='Asia/Muscat')
 
 USE_I18N = True
 
 USE_TZ = True
+
+
+# Workshop, Currency & Tax Configuration (override in .env for other regions e.g. INR/GST)
+from decimal import Decimal
+
+WORKSHOP_NAME = env("WORKSHOP_NAME", default="Car Care Centre")
+CURRENCY_CODE = env("CURRENCY_CODE", default="OMR")
+CURRENCY_SYMBOL = env("CURRENCY_SYMBOL", default="OMR")
+CURRENCY_DECIMALS = env.int("CURRENCY_DECIMALS", default=3)
+TAX_LABEL = env("TAX_LABEL", default="VAT")
+DEFAULT_TAX_RATE = Decimal(env("DEFAULT_TAX_RATE", default="5.00"))
+TAX_SPLIT_CGST_SGST = env.bool("TAX_SPLIT_CGST_SGST", default=False)
+
 
 
 # Static & media files (CSS, JavaScript, Images)

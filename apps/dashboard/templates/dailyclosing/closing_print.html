@@ -1,0 +1,85 @@
+{% load static workshop_tags %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Closing Report · {{ target_date|date:"d M Y" }}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="{% static 'css/custom.css' %}">
+    <style>@page { size: A4; margin: 14mm; }</style>
+</head>
+<body class="bg-slate-100 text-slate-900 font-sans antialiased">
+<div class="mx-auto max-w-3xl bg-white p-8 shadow-sm print:shadow-none print:p-0 print:max-w-none my-6 print:my-0 rounded-xl print:rounded-none">
+    <div class="no-print flex items-center justify-between border-b border-slate-200 pb-4 mb-6">
+        <span class="text-sm font-medium text-slate-500">Daily Closing Print Preview (A4)</span>
+        <div class="flex gap-2">
+            <a href="{% url 'dailyclosing:closing' %}?date={{ target_date|date:'Y-m-d' }}" class="rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700">Back</a>
+            <button type="button" onclick="window.print()" class="rounded-lg bg-slate-900 px-4 py-1.5 text-sm font-semibold text-white">Print</button>
+        </div>
+    </div>
+
+    <div class="flex items-start justify-between border-b-2 border-slate-900 pb-4 mb-6">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight">{{ workshop.name }}</h1>
+            <p class="text-sm text-slate-500">Daily Sales & Cash Closing Report</p>
+        </div>
+        <div class="text-right text-sm">
+            <div class="text-lg font-bold">{{ target_date|date:"d M Y" }}</div>
+            <div>Status: <span class="font-bold uppercase">{% if closing and closing.is_closed %}Closed{% else %}Open{% endif %}</span></div>
+        </div>
+    </div>
+
+    <table class="w-full border-collapse border border-slate-300 text-sm mb-6">
+        <tbody>
+            <tr><td class="border border-slate-300 px-3 py-2">Opening Cash Balance</td><td class="border border-slate-300 px-3 py-2 text-right font-mono">{{ summary.opening_cash|money }}</td></tr>
+            <tr><td class="border border-slate-300 px-3 py-2">Wash Sales</td><td class="border border-slate-300 px-3 py-2 text-right font-mono">{{ summary.wash_sales_total|money }}</td></tr>
+            <tr><td class="border border-slate-300 px-3 py-2">Lube Sales (incl. {{ workshop.tax_label }})</td><td class="border border-slate-300 px-3 py-2 text-right font-mono">{{ summary.lube_sales_total|money }}</td></tr>
+            <tr><td class="border border-slate-300 px-3 py-2">Counter Materials</td><td class="border border-slate-300 px-3 py-2 text-right font-mono">{{ summary.material_sales_total|money }}</td></tr>
+            <tr><td class="border border-slate-300 px-3 py-2">Job Card Invoices</td><td class="border border-slate-300 px-3 py-2 text-right font-mono">{{ summary.jobcard_sales_total|money }}</td></tr>
+            <tr class="bg-slate-100 font-bold"><td class="border border-slate-300 px-3 py-2">TOTAL SALES</td><td class="border border-slate-300 px-3 py-2 text-right font-mono">{{ summary.total_sales|money }}</td></tr>
+            <tr><td class="border border-slate-300 px-3 py-2">Cash Payments Collected</td><td class="border border-slate-300 px-3 py-2 text-right font-mono">{{ summary.cash_collected_total|money }}</td></tr>
+            <tr><td class="border border-slate-300 px-3 py-2">Card / Bank / Other Paid</td><td class="border border-slate-300 px-3 py-2 text-right font-mono">{{ summary.non_cash_collected_total|money }}</td></tr>
+            <tr><td class="border border-slate-300 px-3 py-2">Pending (Unpaid) Credit</td><td class="border border-slate-300 px-3 py-2 text-right font-mono">{{ summary.pending_credit_total|money }}</td></tr>
+            <tr><td class="border border-slate-300 px-3 py-2">Less: Cash Expenses</td><td class="border border-slate-300 px-3 py-2 text-right font-mono">-{{ summary.cash_expenses_total|money }}</td></tr>
+            <tr class="bg-slate-100 font-bold"><td class="border border-slate-300 px-3 py-2">EXPECTED CASH</td><td class="border border-slate-300 px-3 py-2 text-right font-mono">{{ summary.expected_cash|money }}</td></tr>
+            <tr class="font-bold"><td class="border border-slate-300 px-3 py-2">COUNTED CASH</td><td class="border border-slate-300 px-3 py-2 text-right font-mono">{% if closing and closing.counted_cash is not None %}{{ closing.counted_cash|money }}{% else %}—{% endif %}</td></tr>
+            <tr class="font-bold"><td class="border border-slate-300 px-3 py-2">VARIANCE (Excess + / Short -)</td><td class="border border-slate-300 px-3 py-2 text-right font-mono">{% if closing and closing.cash_variance is not None %}{{ closing.cash_variance|money }}{% else %}—{% endif %}</td></tr>
+        </tbody>
+    </table>
+
+    {% if summary.expenses %}
+        <h2 class="text-sm font-bold uppercase tracking-wider mb-2">Expenses Breakdown</h2>
+        <table class="w-full border-collapse border border-slate-300 text-xs mb-6">
+            <thead class="bg-slate-100">
+                <tr>
+                    <th class="border border-slate-300 px-2 py-1.5 text-left">Category</th>
+                    <th class="border border-slate-300 px-2 py-1.5 text-left">Description</th>
+                    <th class="border border-slate-300 px-2 py-1.5 text-left">Method</th>
+                    <th class="border border-slate-300 px-2 py-1.5 text-right">Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for exp in summary.expenses %}
+                    <tr>
+                        <td class="border border-slate-300 px-2 py-1.5">{{ exp.get_category_display }}</td>
+                        <td class="border border-slate-300 px-2 py-1.5">{{ exp.description }}</td>
+                        <td class="border border-slate-300 px-2 py-1.5">{{ exp.get_payment_method_display }}</td>
+                        <td class="border border-slate-300 px-2 py-1.5 text-right font-mono">{{ exp.amount|money }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+
+    {% if closing and closing.notes %}
+        <p class="text-xs text-slate-600 mb-6"><strong>Notes:</strong> {{ closing.notes }}</p>
+    {% endif %}
+
+    <div class="grid grid-cols-2 gap-12 pt-12 text-center text-xs font-medium text-slate-600">
+        <div class="border-t border-slate-900 pt-2">Prepared By</div>
+        <div class="border-t border-slate-900 pt-2">Manager Approval</div>
+    </div>
+</div>
+</body>
+</html>

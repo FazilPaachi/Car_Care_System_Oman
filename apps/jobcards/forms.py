@@ -1,6 +1,7 @@
 from django import forms
 from django.db.models import Q
 
+from apps.core.currency import format_money
 from apps.core.forms import CHECKBOX_CLASS, INPUT_CLASS, SELECT_CLASS, TEXTAREA_CLASS
 from apps.services.models import Service
 
@@ -11,7 +12,7 @@ from .services import blocked_removals
 
 class ServiceChoiceField(forms.ModelMultipleChoiceField):
     def label_from_instance(self, obj):
-        return f"{obj.name} ({obj.estimated_duration} min · ₹{obj.base_price})"
+        return f"{obj.name} ({obj.estimated_duration} min · {format_money(obj.base_price)})"
 
 
 class JobCardForm(forms.Form):

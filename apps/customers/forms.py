@@ -27,7 +27,7 @@ class CustomerForm(forms.ModelForm):
             "phone_number": forms.TextInput(
                 attrs={
                     "class": INPUT_CLASS,
-                    "placeholder": "e.g. +919876543210 or 9876543210",
+                    "placeholder": "e.g. +96891234567 or 91234567 (optional)",
                     "autocomplete": "tel",
                 }
             ),
@@ -49,6 +49,9 @@ class CustomerForm(forms.ModelForm):
         }
 
     def clean_phone_number(self):
-        phone = normalize_phone(self.cleaned_data["phone_number"])
+        raw = self.cleaned_data.get("phone_number") or ""
+        phone = normalize_phone(raw)
+        if not phone:
+            return None
         phone_validator(phone)
         return phone

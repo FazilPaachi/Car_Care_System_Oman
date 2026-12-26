@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load workshop_tags %}
 
 {% block title %}Create Invoice · {{ job_card.job_number }}{% endblock %}
 
@@ -21,12 +22,12 @@
                 {% for line in billable_lines %}
                     <div class="flex items-center justify-between py-2.5">
                         <span class="text-slate-800">{{ line.service.name }}</span>
-                        <span class="font-medium text-slate-900">₹{{ line.unit_price|floatformat:2 }}</span>
+                        <span class="font-medium text-slate-900">{{ line.unit_price|money }}</span>
                     </div>
                 {% endfor %}
                 <div class="flex items-center justify-between pt-3 font-semibold text-slate-900">
                     <span>Estimated Subtotal</span>
-                    <span>₹{{ estimated_subtotal|floatformat:2 }}</span>
+                    <span>{{ estimated_subtotal|money }}</span>
                 </div>
             </div>
             <p class="mt-3 text-xs text-slate-500">You can add parts, consumables, and adjust pricing after creating the invoice.</p>

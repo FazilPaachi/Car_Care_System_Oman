@@ -22,11 +22,11 @@ class Service(BaseModel):
     )
 
     base_price = models.DecimalField(
-        max_digits=10,
-        decimal_places=2,
-        default=Decimal("0.00"),
-        validators=[MinValueValidator(Decimal("0.00"))],
-        help_text="Standard service charge (INR)",
+        max_digits=11,
+        decimal_places=3,
+        default=Decimal("0.000"),
+        validators=[MinValueValidator(Decimal("0.000"))],
+        help_text="Standard service charge in configured workshop currency",
     )
 
     class Meta:

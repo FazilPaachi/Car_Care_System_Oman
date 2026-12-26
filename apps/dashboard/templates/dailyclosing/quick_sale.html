@@ -1,0 +1,338 @@
+{% extends "base.html" %}
+{% load workshop_tags %}
+
+{% block title %}Quick Counter Sale{% endblock %}
+
+{% block content %}
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+    <div>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900">Quick Counter Sale</h1>
+        <p class="mt-1 text-sm text-slate-500">
+            Record Wash, Lube, and Material sales in seconds — no job card required.
+        </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+        <form method="get" class="flex items-center gap-2">
+            <input type="hidden" name="tab" value="{{ active_tab }}">
+            <input type="date" name="date" value="{{ target_date|date:'Y-m-d' }}"
+                   onchange="this.form.submit()"
+                   class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+        </form>
+        <a href="{% url 'dailyclosing:closing' %}?date={{ target_date|date:'Y-m-d' }}"
+           class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition">
+            Daily Closing →
+        </a>
+    </div>
+</div>
+
+<!-- Live Day Mini-Totals -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+    <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">Wash Today</p>
+        <p class="mt-1 text-xl font-bold text-slate-900">{{ summary.wash_sales_total|money }}</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">Lube Today</p>
+        <p class="mt-1 text-xl font-bold text-slate-900">{{ summary.lube_sales_total|money }}</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">Materials Today</p>
+        <p class="mt-1 text-xl font-bold text-slate-900">{{ summary.material_sales_total|money }}</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">Expected Cash</p>
+        <p class="mt-1 text-xl font-bold text-emerald-700">{{ summary.expected_cash|money }}</p>
+    </div>
+</div>
+
+{% if summary.closing and summary.closing.is_closed %}
+    <div role="alert" class="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <strong>{{ target_date|date:"d M Y" }} is closed.</strong> New sales on this date are blocked until a Manager or Admin reopens it.
+    </div>
+{% endif %}
+
+<!-- Tabs -->
+<div class="mb-5 flex gap-2 border-b border-slate-200">
+    <a href="?tab=wash&date={{ target_date|date:'Y-m-d' }}"
+       class="px-4 py-2.5 text-sm font-semibold border-b-2 transition {% if active_tab == 'wash' %}border-indigo-600 text-indigo-600{% else %}border-transparent text-slate-500 hover:text-slate-800{% endif %}">
+        Car Wash
+    </a>
+    <a href="?tab=lube&date={{ target_date|date:'Y-m-d' }}"
+       class="px-4 py-2.5 text-sm font-semibold border-b-2 transition {% if active_tab == 'lube' %}border-indigo-600 text-indigo-600{% else %}border-transparent text-slate-500 hover:text-slate-800{% endif %}">
+        Lube Service
+    </a>
+    <a href="?tab=material&date={{ target_date|date:'Y-m-d' }}"
+       class="px-4 py-2.5 text-sm font-semibold border-b-2 transition {% if active_tab == 'material' %}border-indigo-600 text-indigo-600{% else %}border-transparent text-slate-500 hover:text-slate-800{% endif %}">
+        Counter Materials
+    </a>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <!-- Left: Entry Form -->
+    <div class="lg:col-span-7">
+        {% if active_tab == "wash" %}
+            <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+                <h2 class="text-base font-semibold text-slate-900 mb-3">Quick Wash Entry</h2>
+
+                {% if wash_presets %}
+                    <p class="text-xs font-medium text-slate-500 mb-2">Tap a preset price:</p>
+                    <div class="flex flex-wrap gap-2 mb-5">
+                        {% for p in wash_presets %}
+                            <button type="button"
+                                    data-wash-preset
+                                    data-name="{{ p.name }}"
+                                    data-price="{{ p.default_price|money_plain }}"
+                                    class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800 hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-700 transition">
+                                {{ p.default_price|money_plain }} · {{ p.name }}
+                            </button>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+
+                <form method="post" class="space-y-4">
+                    {% csrf_token %}
+                    <input type="hidden" name="tab" value="wash">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        {% include "components/form_field.html" with field=wash_form.sale_date %}
+                        {% include "components/form_field.html" with field=wash_form.external_bill_no %}
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        {% include "components/form_field.html" with field=wash_form.description %}
+                        {% include "components/form_field.html" with field=wash_form.amount %}
+                    </div>
+                    <label class="flex items-center gap-2 text-sm text-slate-700">
+                        {{ wash_form.is_internal_garage }}
+                        <span>Internal Garage Wash (no revenue / cash)</span>
+                    </label>
+                    {% include "components/form_field.html" with field=wash_form.notes %}
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2">
+                        <button type="submit" name="payment_action" value="CASH"
+                                class="rounded-lg bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 transition">
+                            Save · Cash
+                        </button>
+                        <button type="submit" name="payment_action" value="CARD"
+                                class="rounded-lg bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition">
+                            Save · Card
+                        </button>
+                        <button type="submit" name="payment_action" value="PENDING"
+                                class="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800 hover:bg-amber-100 transition">
+                            Save · Pending
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+        {% elif active_tab == "lube" %}
+            <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+                <h2 class="text-base font-semibold text-slate-900 mb-1">Lube Service Entry</h2>
+                <p class="text-xs text-slate-500 mb-4">Add an optional wash charge on the same bill — it counts once in Wash totals with no duplicate row.</p>
+
+                <form method="post" class="space-y-4" id="lube-sale-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="tab" value="lube">
+                    {% if lube_form.non_field_errors %}
+                        <div role="alert" class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                            {{ lube_form.non_field_errors }}
+                        </div>
+                    {% endif %}
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        {% include "components/form_field.html" with field=lube_form.sale_date %}
+                        {% include "components/form_field.html" with field=lube_form.external_bill_no %}
+                        {% include "components/form_field.html" with field=lube_form.contact_phone %}
+                    </div>
+                    <div class="grid grid-cols-3 gap-3">
+                        {% include "components/form_field.html" with field=lube_form.vehicle_plate %}
+                        {% include "components/form_field.html" with field=lube_form.vehicle_plate_code %}
+                        {% include "components/form_field.html" with field=lube_form.vehicle_make %}
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 border-t border-slate-100 pt-3">
+                        <div class="sm:col-span-8">{% include "components/form_field.html" with field=lube_form.oil_description %}</div>
+                        <div class="sm:col-span-4">{% include "components/form_field.html" with field=lube_form.oil_amount %}</div>
+                        <div class="sm:col-span-8">{% include "components/form_field.html" with field=lube_form.filter_description %}</div>
+                        <div class="sm:col-span-4">{% include "components/form_field.html" with field=lube_form.filter_amount %}</div>
+                        <div class="sm:col-span-8">{% include "components/form_field.html" with field=lube_form.plug_description %}</div>
+                        <div class="sm:col-span-4">{% include "components/form_field.html" with field=lube_form.plug_amount %}</div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        {% include "components/form_field.html" with field=lube_form.labour_amount %}
+                        {% include "components/form_field.html" with field=lube_form.wash_addon_amount %}
+                        {% include "components/form_field.html" with field=lube_form.tax_rate %}
+                    </div>
+
+                    {% if can_override_tax and lube_form.tax_override_amount %}
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg border border-amber-200 bg-amber-50/50 p-3">
+                            {% include "components/form_field.html" with field=lube_form.tax_override_amount %}
+                            {% include "components/form_field.html" with field=lube_form.tax_override_note %}
+                        </div>
+                    {% endif %}
+
+                    <div class="rounded-lg bg-slate-50 border border-slate-200 px-4 py-3 flex items-center justify-between text-sm">
+                        <span class="text-slate-600">Estimated Total (incl. {{ workshop.tax_label }}):</span>
+                        <span id="lube-live-total" class="text-lg font-bold text-slate-900 font-mono" data-decimals="{{ workshop.decimals }}" data-symbol="{{ workshop.currency_symbol }}">0.000</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                        <button type="submit" name="payment_action" value="CASH"
+                                class="rounded-lg bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 transition">
+                            Save · Cash
+                        </button>
+                        <button type="submit" name="payment_action" value="CARD"
+                                class="rounded-lg bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition">
+                            Save · Card
+                        </button>
+                        <button type="submit" name="payment_action" value="PENDING"
+                                class="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800 hover:bg-amber-100 transition">
+                            Save · Pending
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+        {% else %}
+            <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+                <h2 class="text-base font-semibold text-slate-900 mb-3">Counter Material Sale</h2>
+
+                {% if material_presets %}
+                    <p class="text-xs font-medium text-slate-500 mb-2">Tap an item preset:</p>
+                    <div class="flex flex-wrap gap-2 mb-5">
+                        {% for p in material_presets %}
+                            <button type="button"
+                                    data-mat-preset
+                                    data-name="{{ p.name }}"
+                                    data-price="{{ p.default_price|money_plain }}"
+                                    class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800 hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-700 transition">
+                                {{ p.name }} ({{ p.default_price|money_plain }})
+                            </button>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+
+                <form method="post" class="space-y-4">
+                    {% csrf_token %}
+                    <input type="hidden" name="tab" value="material">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        {% include "components/form_field.html" with field=mat_form.sale_date %}
+                        {% include "components/form_field.html" with field=mat_form.external_bill_no %}
+                    </div>
+                    {% include "components/form_field.html" with field=mat_form.description %}
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        {% include "components/form_field.html" with field=mat_form.quantity %}
+                        {% include "components/form_field.html" with field=mat_form.unit_price %}
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2">
+                        <button type="submit" name="payment_action" value="CASH"
+                                class="rounded-lg bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 transition">
+                            Save · Cash
+                        </button>
+                        <button type="submit" name="payment_action" value="CARD"
+                                class="rounded-lg bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition">
+                            Save · Card
+                        </button>
+                        <button type="submit" name="payment_action" value="PENDING"
+                                class="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800 hover:bg-amber-100 transition">
+                            Save · Pending
+                        </button>
+                    </div>
+                </form>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Right: Recent Counter Sales -->
+    <div class="lg:col-span-5">
+        <div class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+            <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+                <h2 class="text-sm font-semibold text-slate-900">Recent Bills ({{ target_date|date:"d M" }})</h2>
+                <span class="text-xs text-slate-500">{{ summary.invoice_count }} total</span>
+            </div>
+            {% if recent_sales %}
+                <ul class="divide-y divide-slate-100 text-sm max-h-[560px] overflow-y-auto">
+                    {% for inv in recent_sales %}
+                        <li class="px-5 py-3 flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5">
+                                    <a href="{% url 'billing:detail' inv.pk %}" class="font-semibold text-indigo-600 hover:text-indigo-800 font-mono text-xs">
+                                        {{ inv.external_bill_no|default:inv.invoice_number }}
+                                    </a>
+                                    <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">{{ inv.get_sale_type_display }}</span>
+                                    {% if inv.is_internal_garage %}
+                                        <span class="rounded bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700">garage</span>
+                                    {% elif inv.payment_status == "UNPAID" or inv.payment_status == "PARTIAL" %}
+                                        <span class="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">pending</span>
+                                    {% endif %}
+                                </div>
+                                <div class="text-xs text-slate-500 truncate mt-0.5">
+                                    {% if inv.display_vehicle %}{{ inv.display_vehicle }} · {% endif %}{{ inv.get_payment_method_display|default:"Unpaid" }}
+                                </div>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <div class="font-semibold text-slate-900 text-xs">{% if inv.is_internal_garage %}—{% else %}{{ inv.total_amount|money }}{% endif %}</div>
+                                {% if not inv.is_internal_garage %}
+                                    {% if inv.payment_status == "UNPAID" or inv.payment_status == "PARTIAL" %}
+                                        <form method="post" action="{% url 'billing:payment' inv.pk %}" class="inline-flex gap-1 mt-1">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="amount" value="{{ inv.balance_due|money_plain }}">
+                                            <input type="hidden" name="payment_date" value="{{ target_date|date:'Y-m-d' }}">
+                                            <input type="hidden" name="next" value="/closing/quick-sale/?tab={{ active_tab }}&date={{ target_date|date:'Y-m-d' }}">
+                                            <button type="submit" name="payment_method" value="CASH" class="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 hover:bg-emerald-100">Cash</button>
+                                            <button type="submit" name="payment_method" value="CARD" class="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 hover:bg-indigo-100">Card</button>
+                                        </form>
+                                    {% endif %}
+                                {% endif %}
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="px-5 py-10 text-center text-sm text-slate-500">No counter sales yet for this date.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll("[data-wash-preset]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            const desc = document.getElementById("id_description");
+            const amt = document.getElementById("id_amount");
+            const garage = document.getElementById("id_is_internal_garage");
+            if (desc) desc.value = btn.dataset.name;
+            if (amt) amt.value = btn.dataset.price;
+            if (garage) garage.checked = false;
+        });
+    });
+
+    document.querySelectorAll("[data-mat-preset]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            const desc = document.getElementById("id_description");
+            const price = document.getElementById("id_unit_price");
+            if (desc) desc.value = btn.dataset.name;
+            if (price) price.value = btn.dataset.price;
+        });
+    });
+
+    const lubeForm = document.getElementById("lube-sale-form");
+    const totalEl = document.getElementById("lube-live-total");
+    if (lubeForm && totalEl) {
+        const decimals = parseInt(totalEl.dataset.decimals || "3", 10);
+        const symbol = totalEl.dataset.symbol || "OMR";
+        const updateTotal = function () {
+            let subtotal = 0;
+            lubeForm.querySelectorAll("[data-calc='lube'], [data-calc='wash']").forEach(function (inp) {
+                subtotal += parseFloat(inp.value || "0") || 0;
+            });
+            const rateInput = lubeForm.querySelector("[data-calc='rate']");
+            const rate = parseFloat((rateInput && rateInput.value) || "0") || 0;
+            const total = subtotal + (subtotal * rate / 100);
+            totalEl.textContent = total.toFixed(decimals) + " " + symbol;
+        };
+        lubeForm.querySelectorAll("input").forEach(function (inp) {
+            inp.addEventListener("input", updateTotal);
+        });
+        updateTotal();
+    }
+});
+</script>
+{% endblock %}

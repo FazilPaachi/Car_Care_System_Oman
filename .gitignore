@@ -34,3 +34,8 @@ Thumbs.db
 # Test & type caches
 .pytest_cache/
 .mypy_cache/
+
+# Workshop spreadsheets (may contain private customer/cash data)
+*.xlsx
+*.xls
+

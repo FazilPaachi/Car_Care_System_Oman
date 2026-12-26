@@ -10,6 +10,7 @@ from .views import (
     InvoicePrintView,
     InvoiceTermsUpdateView,
     InvoiceVoidView,
+    PaymentReverseView,
 )
 
 app_name = "billing"
@@ -31,5 +32,10 @@ urlpatterns = [
     ),
     path("<uuid:pk>/terms/", InvoiceTermsUpdateView.as_view(), name="update_terms"),
     path("<uuid:pk>/payment/", InvoicePaymentView.as_view(), name="payment"),
+    path(
+        "payments/<uuid:pk>/reverse/",
+        PaymentReverseView.as_view(),
+        name="payment_reverse",
+    ),
     path("<uuid:pk>/void/", InvoiceVoidView.as_view(), name="void"),
 ]

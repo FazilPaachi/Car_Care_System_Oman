@@ -15,14 +15,16 @@ class Customer(BaseModel):
     phone_number = models.CharField(
         max_length=15,
         unique=True,
+        null=True,
+        blank=True,
         validators=[phone_validator],
     )
     email = models.EmailField(blank=True)
     address = models.TextField(max_length=255, blank=True)
 
     def save(self, *args, **kwargs):
-        if self.phone_number:
-            self.phone_number = normalize_phone(self.phone_number)
+        cleaned = normalize_phone(self.phone_number) if self.phone_number else ""
+        self.phone_number = cleaned or None
         super().save(*args, **kwargs)
 
     class Meta:
@@ -31,4 +33,4 @@ class Customer(BaseModel):
         verbose_name_plural = "Customers"
 
     def __str__(self):
-        return f"{self.full_name} - {self.phone_number}"
+        return f"{self.full_name} - {self.phone_number}" if self.phone_number else self.full_name
