@@ -1,15 +1,42 @@
 {% if messages %}
-    {% for message in messages %}
-        <div class="alert alert-{{ message.tags }} alert-dismissible fade show">
+    <div class="mb-5 space-y-2.5">
+        {% for message in messages %}
+            <div role="alert"
+                 class="flex items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-sm
+                 {% if message.tags == 'success' %}border-emerald-200 bg-emerald-50 text-emerald-900
+                 {% elif message.tags == 'error' %}border-rose-200 bg-rose-50 text-rose-900
+                 {% elif message.tags == 'warning' %}border-amber-200 bg-amber-50 text-amber-900
+                 {% else %}border-indigo-200 bg-indigo-50 text-indigo-900{% endif %}">
 
-            {{ message }}
+                {% if message.tags == 'success' %}
+                    <svg class="h-5 w-5 shrink-0 text-emerald-600 mt-0.5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                    </svg>
+                {% elif message.tags == 'error' %}
+                    <svg class="h-5 w-5 shrink-0 text-rose-600 mt-0.5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
+                    </svg>
+                {% elif message.tags == 'warning' %}
+                    <svg class="h-5 w-5 shrink-0 text-amber-600 mt-0.5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
+                    </svg>
+                {% else %}
+                    <svg class="h-5 w-5 shrink-0 text-indigo-600 mt-0.5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z" />
+                    </svg>
+                {% endif %}
 
-            <button
-                type="button"
-                class="btn-close"
-                data-bs-dismiss="alert">
-            </button>
+                <p class="flex-1 font-medium leading-5">{{ message }}</p>
 
-        </div>
-    {% endfor %}
+                <button type="button"
+                        data-dismiss-alert
+                        aria-label="Dismiss notification"
+                        class="rounded-md p-0.5 opacity-60 hover:opacity-100 transition">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+        {% endfor %}
+    </div>
 {% endif %}

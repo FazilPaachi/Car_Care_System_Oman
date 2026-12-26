@@ -1,109 +1,70 @@
 {% extends "base.html" %}
 
-{% block title %}
-Add Vehicle
-{% endblock %}
+{% block title %}{% if object %}Edit {{ object.registration_number }}{% else %}Add Vehicle{% endif %}{% endblock %}
 
 {% block content %}
-
-<div class="card shadow-sm">
-
-    <div class="card-header">
-
-        <h3 class="mb-0">
-            Add Vehicle
-        </h3>
-
-        <small class="text-muted">
-            Owner: {{ customer.full_name }} ({{ customer.phone_number }})
-        </small>
-
+<div class="max-w-3xl mx-auto">
+    <div class="mb-6">
+        <a href="{% if object %}{% url 'vehicles:detail' object.pk %}{% else %}{% url 'customers:detail' customer.pk %}{% endif %}"
+           class="text-sm font-medium text-indigo-600 hover:text-indigo-700">
+            ← {% if object %}{{ object.registration_number }}{% else %}{{ customer.full_name }}{% endif %}
+        </a>
+        <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900">
+            {% if object %}Edit Vehicle{% else %}Add Vehicle{% endif %}
+        </h1>
+        <p class="mt-0.5 text-sm text-slate-500">
+            Owner: <span class="font-medium text-slate-700">{{ customer.full_name }}</span> ({{ customer.phone_number }})
+        </p>
     </div>
 
-    <div class="card-body">
-
-        <form method="post">
-
+    <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <form method="post" class="space-y-5">
             {% csrf_token %}
 
-            {{ form.non_field_errors }}
-
-            <div class="row">
-
-                <div class="col-md-6">
-                    {% include "components/form_field.html" with field=form.registration_number %}
+            {% if form.non_field_errors %}
+                <div role="alert" class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+                    {{ form.non_field_errors }}
                 </div>
+            {% endif %}
 
-                <div class="col-md-6">
-                    {% include "components/form_field.html" with field=form.category %}
-                </div>
-
-                <div class="col-md-4">
-                    {% include "components/form_field.html" with field=form.make %}
-                </div>
-
-                <div class="col-md-4">
-                    {% include "components/form_field.html" with field=form.model %}
-                </div>
-
-                <div class="col-md-4">
-                    {% include "components/form_field.html" with field=form.variant %}
-                </div>
-
-                <div class="col-md-4">
-                    {% include "components/form_field.html" with field=form.manufacture_year %}
-                </div>
-
-                <div class="col-md-4">
-                    {% include "components/form_field.html" with field=form.color %}
-                </div>
-
-                <div class="col-md-4">
-                    {% include "components/form_field.html" with field=form.odometer_reading %}
-                </div>
-
-                <div class="col-md-6">
-                    {% include "components/form_field.html" with field=form.fuel_type %}
-                </div>
-
-                <div class="col-md-6">
-                    {% include "components/form_field.html" with field=form.transmission %}
-                </div>
-
-                <div class="col-md-6">
-                    {% include "components/form_field.html" with field=form.chassis_number %}
-                </div>
-
-                <div class="col-md-6">
-                    {% include "components/form_field.html" with field=form.engine_number %}
-                </div>
-
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                {% include "components/form_field.html" with field=form.registration_number %}
+                {% include "components/form_field.html" with field=form.category %}
             </div>
 
-            <div class="d-flex justify-content-end gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                {% include "components/form_field.html" with field=form.make %}
+                {% include "components/form_field.html" with field=form.model %}
+                {% include "components/form_field.html" with field=form.variant %}
+            </div>
 
-                <a
-                    href="{% url 'customers:detail' customer.pk %}"
-                    class="btn btn-secondary">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                {% include "components/form_field.html" with field=form.manufacture_year %}
+                {% include "components/form_field.html" with field=form.color %}
+                {% include "components/form_field.html" with field=form.odometer_reading %}
+            </div>
 
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                {% include "components/form_field.html" with field=form.fuel_type %}
+                {% include "components/form_field.html" with field=form.transmission %}
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                {% include "components/form_field.html" with field=form.chassis_number %}
+                {% include "components/form_field.html" with field=form.engine_number %}
+            </div>
+
+            <div class="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-5">
+                <a href="{% if object %}{% url 'vehicles:detail' object.pk %}{% else %}{% url 'customers:detail' customer.pk %}{% endif %}"
+                   class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition">
                     Cancel
-
                 </a>
-
-                <button
-                    class="btn btn-success"
-                    type="submit">
-
-                    Save Vehicle
-
+                <button type="submit"
+                        class="rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition">
+                    {% if object %}Save Changes{% else %}Save Vehicle{% endif %}
                 </button>
-
             </div>
-
         </form>
-
     </div>
-
 </div>
-
 {% endblock %}

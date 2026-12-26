@@ -50,10 +50,9 @@ class PasswordChangeView(auth_views.PasswordChangeView):
 
     def get_form(self, form_class=None):
         form = super().get_form(form_class)
+        from apps.core.forms import style_form_fields
 
-        for field in form.fields.values():
-            field.widget.attrs["class"] = "form-control"
-
+        style_form_fields(form)
         return form
 
     def form_valid(self, form):

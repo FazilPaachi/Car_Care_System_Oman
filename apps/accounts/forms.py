@@ -1,30 +1,24 @@
 from django import forms
 from django.contrib.auth.forms import AdminPasswordChangeForm, UserCreationForm
 
+from apps.core.forms import style_form_fields
+
 from .models import User
 
 
 def style_fields(form):
-    """Give every field its Bootstrap class."""
-    for field in form.fields.values():
-        widget = field.widget
-
-        if isinstance(widget, forms.CheckboxInput):
-            css = "form-check-input"
-        elif isinstance(widget, forms.Select):
-            css = "form-select"
-        else:
-            css = "form-control"
-
-        widget.attrs["class"] = css
+    """Backward-compatible wrapper applying Tailwind field classes."""
+    style_form_fields(form)
 
 
 def assignable_roles(actor):
     """Roles that `actor` is allowed to give to someone."""
-    if actor.is_superuser or actor.role == User.Roles.ADMIN:
+    if actor is not None and (
+        actor.is_superuser or actor.role == User.Roles.ADMIN
+    ):
         return User.Roles.choices
 
-    # Managers can't create admins.
+    # Managers (and default/unscoped callers) can't assign the Admin role.
     return [
         (value, label)
         for value, label in User.Roles.choices
@@ -41,7 +35,7 @@ class ProfileForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        style_fields(self)
+        style_form_fields(self)
 
 
 class UserCreateForm(UserCreationForm):
@@ -62,7 +56,7 @@ class UserCreateForm(UserCreationForm):
         super().__init__(*args, **kwargs)
         self.fields["role"].choices = assignable_roles(actor)
         self.fields["role"].initial = User.Roles.RECEPTIONIST
-        style_fields(self)
+        style_form_fields(self)
 
 
 class UserEditForm(forms.ModelForm):
@@ -98,7 +92,7 @@ class UserEditForm(forms.ModelForm):
                 self.fields[name].disabled = True
                 self.fields[name].help_text = "You can't change this for yourself."
 
-        style_fields(self)
+        style_form_fields(self)
 
 
 class UserSetPasswordForm(AdminPasswordChangeForm):
@@ -106,4 +100,4 @@ class UserSetPasswordForm(AdminPasswordChangeForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        style_fields(self)
+        style_form_fields(self)

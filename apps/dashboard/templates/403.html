@@ -1,27 +1,25 @@
 {% extends "base.html" %}
 
-{% block title %}
-Access Denied
-{% endblock %}
+{% block title %}Access Denied{% endblock %}
 
 {% block content %}
-
-<div class="text-center py-5">
-
-    <h1 class="display-4">
-        <i class="bi bi-shield-lock"></i>
-    </h1>
-
-    <h3>Access denied</h3>
-
-    <p class="text-muted mb-4">
-        Your account does not have permission to open this page.
+<div class="flex flex-col items-center justify-center py-20 text-center">
+    <div class="flex h-16 w-16 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 ring-1 ring-rose-200 mb-6">
+        <svg class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+        </svg>
+    </div>
+    <p class="text-sm font-semibold uppercase tracking-wider text-rose-600 mb-2">403 Forbidden</p>
+    <h1 class="text-2xl font-bold tracking-tight text-slate-900 mb-2">Access denied</h1>
+    <p class="text-sm text-slate-500 max-w-md mb-8">
+        Your account does not have permission to view this page. Contact your workshop manager if you think this is a mistake.
     </p>
-
-    <a href="{% url 'dashboard:dashboard' %}" class="btn btn-primary">
+    <a href="{% url 'dashboard:dashboard' %}"
+       class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition">
+        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+        </svg>
         Back to Dashboard
     </a>
-
 </div>
-
 {% endblock %}

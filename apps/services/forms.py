@@ -1,5 +1,7 @@
 from django import forms
 
+from apps.core.forms import INPUT_CLASS, TEXTAREA_CLASS
+
 from .models import Service
 
 
@@ -15,21 +17,22 @@ class ServiceForm(forms.ModelForm):
         widgets = {
             "name": forms.TextInput(
                 attrs={
-                    "class": "form-control",
-                    "placeholder": "Oil Change",
+                    "class": INPUT_CLASS,
+                    "placeholder": "e.g. Periodic Oil Change",
                 }
             ),
             "description": forms.Textarea(
                 attrs={
-                    "class": "form-control",
+                    "class": TEXTAREA_CLASS,
                     "rows": 3,
                     "placeholder": "What this service includes (optional)",
                 }
             ),
             "estimated_duration": forms.NumberInput(
                 attrs={
-                    "class": "form-control",
+                    "class": INPUT_CLASS,
                     "min": 1,
+                    "placeholder": "30",
                 }
             ),
         }

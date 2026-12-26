@@ -1,16 +1,14 @@
+from django.core.exceptions import ValidationError
 from django.db import models
 
+from apps.accounts.models import User
 from apps.core.models import BaseModel
 from apps.customers.models import Customer
+from apps.services.models import Service
 from apps.vehicles.models import Vehicle
 
-from .choices import Priority
+from .choices import JobStatus, Priority
 
-from apps.accounts.models import User
-from apps.services.models import Service
-from .choices import JobStatus
-
-# jon card model to store job card information
 
 class JobCard(BaseModel):
     job_number = models.CharField(
@@ -41,10 +39,20 @@ class JobCard(BaseModel):
     class Meta:
         ordering = ["-created_at"]
 
+    def clean(self):
+        super().clean()
+        if (
+            self.vehicle_id
+            and self.customer_id
+            and self.vehicle.customer_id != self.customer_id
+        ):
+            raise ValidationError(
+                {"vehicle": "Selected vehicle does not belong to this customer."}
+            )
+
     def __str__(self):
         return self.job_number
 
-# job card service model to link job card and service with additional fields
 
 class JobCardService(BaseModel):
     job_card = models.ForeignKey(
@@ -85,7 +93,51 @@ class JobCardService(BaseModel):
     )
 
     class Meta:
-        unique_together = ("job_card", "service")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["job_card", "service"],
+                name="unique_jobcard_service",
+            )
+        ]
 
     def __str__(self):
         return f"{self.job_card.job_number} - {self.service.name}"
+
+
+class JobCardStatusLog(BaseModel):
+    """Audit trail capturing every status transition on a JobCardService line."""
+
+    job_card_service = models.ForeignKey(
+        JobCardService,
+        on_delete=models.CASCADE,
+        related_name="status_logs",
+    )
+
+    from_status = models.CharField(
+        max_length=25,
+        choices=JobStatus.choices,
+    )
+
+    to_status = models.CharField(
+        max_length=25,
+        choices=JobStatus.choices,
+    )
+
+    changed_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="job_status_changes",
+    )
+
+    note = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return (
+            f"{self.job_card_service} "
+            f"({self.from_status} → {self.to_status})"
+        )

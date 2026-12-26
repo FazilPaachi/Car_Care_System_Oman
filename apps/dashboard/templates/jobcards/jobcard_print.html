@@ -1,252 +1,130 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>Job Card {{ job_card.job_number }}</title>
-
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/css/bootstrap.min.css" rel="stylesheet">
-
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="{% static 'css/custom.css' %}">
     <style>
         @page {
             size: A4;
             margin: 14mm;
         }
-
-        body {
-            background: #fff;
-            color: #000;
-            font-size: 14px;
-        }
-
-        .sheet {
-            max-width: 800px;
-            margin: 0 auto;
-            padding: 16px;
-        }
-
-        .sheet h1 {
-            font-size: 22px;
-        }
-
-        .sheet table th {
-            background: #f1f1f1 !important;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-        }
-
-        .label {
-            color: #555;
-            font-size: 12px;
-            text-transform: uppercase;
-            letter-spacing: .04em;
-        }
-
-        .write-box {
-            border: 1px solid #999;
-            min-height: 90px;
-        }
-
-        .signature {
-            border-top: 1px solid #000;
-            padding-top: 4px;
-            margin-top: 56px;
-            text-align: center;
-        }
-
-        .section {
-            break-inside: avoid;
-        }
-
-        @media print {
-            .no-print {
-                display: none !important;
-            }
-
-            .sheet {
-                padding: 0;
-                max-width: none;
-            }
-        }
     </style>
 </head>
+<body class="bg-slate-100 text-slate-900 font-sans antialiased">
 
-<body>
+    <div class="mx-auto max-w-3xl bg-white p-8 shadow-sm print:shadow-none print:p-0 print:max-w-none my-6 print:my-0 rounded-xl print:rounded-none">
 
-<div class="sheet">
-
-    <!-- Toolbar (not printed) -->
-    <div class="no-print d-flex justify-content-between align-items-center mb-3 pb-3 border-bottom">
-
-        <span class="text-muted">Print preview</span>
-
-        <div class="d-flex gap-2">
-
-            <button type="button" class="btn btn-dark btn-sm" onclick="window.print()">
-                Print
-            </button>
-
-            <a href="{% url 'jobcards:detail' job_card.pk %}" class="btn btn-outline-secondary btn-sm">
-                Back to job card
-            </a>
-
+        <!-- Screen-only Toolbar -->
+        <div class="no-print flex items-center justify-between border-b border-slate-200 pb-4 mb-6">
+            <span class="text-sm font-medium text-slate-500">Print Preview (A4)</span>
+            <div class="flex gap-2">
+                <a href="{% url 'jobcards:detail' job_card.pk %}"
+                   class="rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                    Back
+                </a>
+                <button type="button"
+                        onclick="window.print()"
+                        class="rounded-lg bg-slate-900 px-4 py-1.5 text-sm font-semibold text-white hover:bg-indigo-600">
+                    Print Job Card
+                </button>
+            </div>
         </div>
 
-    </div>
-
-    <!-- Header -->
-    <div class="d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom border-dark border-2">
-
-        <div>
-            <h1 class="mb-0">Garage Management System</h1>
-            <div class="text-muted">Job Card</div>
-        </div>
-
-        <div class="text-end">
-            <div class="fs-4 fw-bold">{{ job_card.job_number }}</div>
-            <div>Date: {{ job_card.created_at|date:"d M Y, H:i" }}</div>
-            <div>Status: <strong>{{ overall_status_label }}</strong></div>
-            <div>Priority: <strong>{{ job_card.get_priority_display }}</strong></div>
-        </div>
-
-    </div>
-
-    <!-- Customer and vehicle -->
-    <div class="row mb-3 section">
-
-        <div class="col-6">
-
-            <div class="label mb-1">Customer</div>
-
-            <div class="fw-bold">{{ job_card.customer.full_name }}</div>
-            <div>{{ job_card.customer.phone_number }}</div>
-
-        </div>
-
-        <div class="col-6">
-
-            <div class="label mb-1">Vehicle</div>
-
-            <div class="fw-bold">{{ job_card.vehicle.registration_number }}</div>
-
+        <!-- Document Header -->
+        <div class="flex items-start justify-between border-b-2 border-slate-900 pb-4 mb-6">
             <div>
-                {{ job_card.vehicle.make }} {{ job_card.vehicle.model }}{% if job_card.vehicle.variant %} {{ job_card.vehicle.variant }}{% endif %}
+                <h1 class="text-2xl font-bold tracking-tight text-slate-900">GarageOS</h1>
+                <p class="text-sm text-slate-500">Workshop Service Job Card</p>
             </div>
-
-            <div class="text-muted">
-                {% if job_card.vehicle.manufacture_year %}{{ job_card.vehicle.manufacture_year }}{% endif %}
-                {% if job_card.vehicle.color %}· {{ job_card.vehicle.color }}{% endif %}
-                {% if job_card.vehicle.get_fuel_type_display %}· {{ job_card.vehicle.get_fuel_type_display }}{% endif %}
-                {% if job_card.vehicle.get_transmission_display %}· {{ job_card.vehicle.get_transmission_display }}{% endif %}
+            <div class="text-right text-sm">
+                <div class="text-xl font-bold font-mono text-slate-900">{{ job_card.job_number }}</div>
+                <div class="text-slate-600">Date: {{ job_card.created_at|date:"d M Y, H:i" }}</div>
+                <div>Status: <span class="font-semibold">{{ overall_status_label }}</span></div>
+                <div>Priority: <span class="font-semibold">{{ job_card.get_priority_display }}</span></div>
             </div>
+        </div>
 
-            {% if job_card.vehicle.odometer_reading is not None %}
-                <div>Odometer: {{ job_card.vehicle.odometer_reading }} km</div>
-            {% endif %}
+        <!-- Customer & Vehicle Grid -->
+        <div class="grid grid-cols-2 gap-6 mb-6">
+            <div class="rounded-lg border border-slate-200 p-4">
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Customer</p>
+                <p class="font-semibold text-slate-900">{{ job_card.customer.full_name }}</p>
+                <p class="text-sm text-slate-600">{{ job_card.customer.phone_number }}</p>
+                {% if job_card.customer.address %}
+                    <p class="mt-1 text-xs text-slate-500">{{ job_card.customer.address }}</p>
+                {% endif %}
+            </div>
+            <div class="rounded-lg border border-slate-200 p-4">
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Vehicle</p>
+                <p class="font-bold font-mono text-slate-900">{{ job_card.vehicle.registration_number }}</p>
+                <p class="text-sm text-slate-600">
+                    {{ job_card.vehicle.make }} {{ job_card.vehicle.model }}
+                    {% if job_card.vehicle.variant %}{{ job_card.vehicle.variant }}{% endif %}
+                </p>
+                <p class="mt-1 text-xs text-slate-500">
+                    {% if job_card.vehicle.fuel_type %}{{ job_card.vehicle.get_fuel_type_display }}{% endif %}
+                    {% if job_card.vehicle.odometer_reading is not None %} · {{ job_card.vehicle.odometer_reading }} km{% endif %}
+                </p>
+            </div>
+        </div>
 
+        <!-- Remarks -->
+        {% if job_card.remarks %}
+            <div class="mb-6">
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Customer Complaints / Remarks</p>
+                <div class="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-800 whitespace-pre-line">{{ job_card.remarks }}</div>
+            </div>
+        {% endif %}
+
+        <!-- Services Table -->
+        <div class="mb-6">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2">Requested Services</p>
+            <table class="w-full border-collapse border border-slate-300 text-sm">
+                <thead>
+                    <tr class="bg-slate-100">
+                        <th class="border border-slate-300 px-3 py-2 text-left font-semibold">#</th>
+                        <th class="border border-slate-300 px-3 py-2 text-left font-semibold">Service</th>
+                        <th class="border border-slate-300 px-3 py-2 text-left font-semibold">Est. Time</th>
+                        <th class="border border-slate-300 px-3 py-2 text-left font-semibold">Mechanic</th>
+                        <th class="border border-slate-300 px-3 py-2 text-left font-semibold">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for line in lines %}
+                        <tr>
+                            <td class="border border-slate-300 px-3 py-2">{{ forloop.counter }}</td>
+                            <td class="border border-slate-300 px-3 py-2">
+                                <span class="font-medium">{{ line.service.name }}</span>
+                                {% if line.remarks %}
+                                    <div class="text-xs text-slate-600">{{ line.remarks }}</div>
+                                {% endif %}
+                            </td>
+                            <td class="border border-slate-300 px-3 py-2">{{ line.service.estimated_duration }} min</td>
+                            <td class="border border-slate-300 px-3 py-2">{{ line.technician|default:"Unassigned" }}</td>
+                            <td class="border border-slate-300 px-3 py-2">{{ line.get_status_display }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Technician Notes Box -->
+        <div class="mb-10">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Workshop Inspection / Additional Notes</p>
+            <div class="h-24 rounded-lg border border-slate-300"></div>
+        </div>
+
+        <!-- Signatures -->
+        <div class="grid grid-cols-3 gap-8 pt-10 text-center text-xs font-medium text-slate-600">
+            <div class="border-t border-slate-900 pt-2">Customer Signature</div>
+            <div class="border-t border-slate-900 pt-2">Service Advisor</div>
+            <div class="border-t border-slate-900 pt-2">Mechanic / Supervisor</div>
         </div>
 
     </div>
-
-    <!-- Customer complaints / remarks -->
-    <div class="mb-3 section">
-
-        <div class="label mb-1">Customer complaints / remarks</div>
-
-        <div class="border p-2">
-            {{ job_card.remarks|default:"—"|linebreaksbr }}
-        </div>
-
-    </div>
-
-    <!-- Services -->
-    <div class="mb-3 section">
-
-        <div class="label mb-1">Services</div>
-
-        <table class="table table-bordered align-middle mb-0">
-
-            <thead>
-
-                <tr>
-                    <th style="width: 40px;">#</th>
-                    <th>Service</th>
-                    <th>Mechanic</th>
-                    <th>Est. time</th>
-                    <th>Status</th>
-                </tr>
-
-            </thead>
-
-            <tbody>
-
-            {% for line in lines %}
-
-                <tr>
-                    <td>{{ forloop.counter }}</td>
-                    <td>
-                        {{ line.service.name }}
-                        {% if line.remarks %}
-                            <br><small class="text-muted">Note: {{ line.remarks }}</small>
-                        {% endif %}
-                    </td>
-                    <td>{{ line.technician|default:"Not assigned" }}</td>
-                    <td>{{ line.service.estimated_duration }} min</td>
-                    <td>{{ line.get_status_display }}</td>
-                </tr>
-
-            {% endfor %}
-
-            </tbody>
-
-        </table>
-
-    </div>
-
-    <!-- Space for the workshop -->
-    <div class="row mb-3 section">
-
-        <div class="col-6">
-            <div class="label mb-1">Parts used</div>
-            <div class="write-box"></div>
-        </div>
-
-        <div class="col-6">
-            <div class="label mb-1">Workshop notes</div>
-            <div class="write-box"></div>
-        </div>
-
-    </div>
-
-    <!-- Signatures -->
-    <div class="row section">
-
-        <div class="col-4">
-            <div class="signature">Customer</div>
-        </div>
-
-        <div class="col-4">
-            <div class="signature">Mechanic</div>
-        </div>
-
-        <div class="col-4">
-            <div class="signature">Authorised by</div>
-        </div>
-
-    </div>
-
-    <div class="text-muted text-center mt-4" style="font-size: 12px;">
-        Printed {% now "d M Y, H:i" %}
-    </div>
-
-</div>
-
-<script>
-    window.addEventListener("load", function () {
-        window.print();
-    });
-</script>
-
 </body>
 </html>

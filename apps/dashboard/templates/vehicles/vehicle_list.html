@@ -1,129 +1,90 @@
 {% extends "base.html" %}
 
-{% block title %}
-Vehicles
-{% endblock %}
+{% block title %}Vehicles{% endblock %}
 
 {% block content %}
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+    <div>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900">Vehicles</h1>
+        <p class="mt-1 text-sm text-slate-500">Registered vehicles across active customers.</p>
+    </div>
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-
-    <h2 class="mb-0">Vehicles</h2>
-
-    <a href="{% url 'customers:list' %}" class="btn btn-outline-primary">
-        <i class="bi bi-person-plus"></i>
+    <a href="{% url 'customers:list' %}"
+       class="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 transition">
         Add via Customer
     </a>
-
 </div>
 
 {% include "components/search_bar.html" with search_placeholder="Search by registration number, make, model, or owner" %}
 
 {% if vehicles %}
-
     {% if search %}
-        <p class="text-muted">
-            {{ vehicles|length }} result{{ vehicles|length|pluralize }} for "{{ search }}"
+        <p class="mb-4 text-sm text-slate-600">
+            <span class="font-semibold text-slate-900">{{ page_obj.paginator.count }}</span>
+            result{{ page_obj.paginator.count|pluralize }} for "{{ search }}"
         </p>
     {% endif %}
 
-    <div class="card shadow-sm">
-
-        <div class="card-body">
-
-            <table class="table table-hover align-middle mb-0">
-
-                <thead>
-
+    <div class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-sm">
+                <thead class="bg-slate-50">
                     <tr>
-                        <th>Registration</th>
-                        <th>Vehicle</th>
-                        <th>Owner</th>
-                        <th>Fuel</th>
-                        <th class="text-end">Actions</th>
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Registration</th>
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Vehicle</th>
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Owner</th>
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Fuel</th>
+                        <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">Actions</th>
                     </tr>
-
                 </thead>
-
-                <tbody>
-
-                {% for vehicle in vehicles %}
-
-                    <tr>
-
-                        <td>
-                            <a href="{% url 'vehicles:detail' vehicle.pk %}" class="fw-semibold text-decoration-none">
-                                {{ vehicle.registration_number }}
-                            </a>
-                        </td>
-
-                        <td>
-                            {{ vehicle.make }} {{ vehicle.model }}{% if vehicle.variant %} {{ vehicle.variant }}{% endif %}
-                            {% if vehicle.manufacture_year %}
-                                <br><small class="text-muted">{{ vehicle.manufacture_year }}</small>
-                            {% endif %}
-                        </td>
-
-                        <td>
-                            <a href="{% url 'customers:detail' vehicle.customer.pk %}" class="text-decoration-none">
-                                {{ vehicle.customer.full_name }}
-                            </a>
-                            <br>
-                            <small class="text-muted">{{ vehicle.customer.phone_number }}</small>
-                        </td>
-
-                        <td>{{ vehicle.get_fuel_type_display|default:"—" }}</td>
-
-                        <td class="text-end">
-
-                            <a href="{% url 'vehicles:detail' vehicle.pk %}" class="btn btn-outline-primary btn-sm">
-                                <i class="bi bi-eye"></i>
-                                View
-                            </a>
-
-                            <a href="{% url 'jobcards:create' vehicle.pk %}" class="btn btn-success btn-sm">
-                                <i class="bi bi-clipboard-plus"></i>
-                                Job Card
-                            </a>
-
-                        </td>
-
-                    </tr>
-
-                {% endfor %}
-
+                <tbody class="divide-y divide-slate-100 bg-white">
+                    {% for vehicle in vehicles %}
+                        <tr class="hover:bg-slate-50 transition">
+                            <td class="whitespace-nowrap px-5 py-3.5 font-semibold">
+                                <a href="{% url 'vehicles:detail' vehicle.pk %}" class="text-indigo-600 hover:text-indigo-800">
+                                    {{ vehicle.registration_number }}
+                                </a>
+                            </td>
+                            <td class="px-5 py-3.5">
+                                <div class="font-medium text-slate-900">
+                                    {{ vehicle.make }} {{ vehicle.model }}{% if vehicle.variant %} {{ vehicle.variant }}{% endif %}
+                                </div>
+                                {% if vehicle.manufacture_year %}
+                                    <div class="text-xs text-slate-500">{{ vehicle.manufacture_year }}</div>
+                                {% endif %}
+                            </td>
+                            <td class="px-5 py-3.5">
+                                <a href="{% url 'customers:detail' vehicle.customer.pk %}" class="font-medium text-slate-900 hover:text-indigo-600">
+                                    {{ vehicle.customer.full_name }}
+                                </a>
+                                <div class="text-xs text-slate-500">{{ vehicle.customer.phone_number }}</div>
+                            </td>
+                            <td class="whitespace-nowrap px-5 py-3.5 text-slate-600">
+                                {{ vehicle.get_fuel_type_display|default:"—" }}
+                            </td>
+                            <td class="whitespace-nowrap px-5 py-3.5 text-right space-x-2">
+                                <a href="{% url 'vehicles:detail' vehicle.pk %}"
+                                   class="inline-flex items-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition">
+                                    View
+                                </a>
+                                <a href="{% url 'jobcards:create' vehicle.pk %}"
+                                   class="inline-flex items-center rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-600 transition">
+                                    + Job Card
+                                </a>
+                            </td>
+                        </tr>
+                    {% endfor %}
                 </tbody>
-
             </table>
-
         </div>
-
     </div>
+
+    {% include "components/pagination.html" %}
 
 {% elif search %}
-
-    <div class="alert alert-warning text-center">
-
-        <h5>No matching vehicle found</h5>
-
-        <p class="mb-0">Try another registration number, make, model, or owner.</p>
-
-    </div>
-
+    {% include "components/empty_state.html" with title="No matching vehicle found" subtitle="Try another registration number, make, model, or owner." %}
 {% else %}
-
-    <div class="alert alert-info text-center">
-
-        <h5>No vehicles yet</h5>
-
-        <p class="mb-3">Vehicles are added from a customer's profile.</p>
-
-        <a href="{% url 'customers:list' %}" class="btn btn-primary">
-            Go to Customers
-        </a>
-
-    </div>
-
+    {% url 'customers:list' as customers_url %}
+    {% include "components/empty_state.html" with title="No vehicles yet" subtitle="Vehicles are added from a customer's profile page." cta_url=customers_url cta_label="Go to Customers" %}
 {% endif %}
-
 {% endblock %}

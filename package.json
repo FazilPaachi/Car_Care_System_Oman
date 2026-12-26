@@ -1,0 +1,12 @@
+{
+  "name": "car-service-system-ui",
+  "private": true,
+  "description": "Tailwind CSS build configuration for Car Service System",
+  "scripts": {
+    "build:css": "tailwindcss -i ./apps/dashboard/static/css/input.css -o ./apps/dashboard/static/css/output.css --minify",
+    "watch:css": "tailwindcss -i ./apps/dashboard/static/css/input.css -o ./apps/dashboard/static/css/output.css --watch"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.17"
+  }
+}

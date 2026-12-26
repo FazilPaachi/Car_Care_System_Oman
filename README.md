@@ -1,58 +1,57 @@
-# Car Service System
+# GarageOS — Car Service Management System
 
-A Django web application for managing a car service / repair shop: customers, their vehicles, the services offered, and job cards that track work through the workshop.
-
-> **Status:** early development. Customer management and the vehicle foundation are in place; job cards, services and accounts are modelled but not yet exposed through views.
+A Django web application for managing a car service / repair workshop: customers, vehicles, service catalog, job cards, mechanic workflows, role-based access control, and status audit trails.
 
 ## Features
 
-### Implemented
-- **Customer management** – list, create and view customers (UUID primary keys, unique validated phone numbers, soft-active flag).
-- **Vehicle data model** – registration number (auto-normalised to uppercase, no spaces), make, model, variant, manufacture year, colour, category, fuel type, transmission, odometer reading, chassis and engine numbers. Each vehicle belongs to a customer.
-- **Dashboard shell** – base layout, navbar, sidebar and reusable template components (search bar, pagination, form fields, messages, empty state, customer card).
-- **Role-based user model** – custom `User` with roles: Admin, Manager, Receptionist, Mechanic.
+### Workshop Operations
+- **Role-aware Dashboard** — Live customer, vehicle, in-progress, today's jobs, and completed metrics for staff; personal queue counts and next tasks for mechanics.
+- **Customer Management** — Search, create, edit, view (with active vehicles), paginate, and safely archive customers (blocked while open job cards exist). Unified international/formatted phone validation (`+` and 8–15 digits).
+- **Vehicle Management** — Search, create, edit, view (with active service history), paginate, and safely archive vehicles. Automatic registration normalization and runtime manufacture-year validation.
+- **Service Catalog** — Create, edit, paginate, and activate/deactivate services with estimated durations.
+- **Job Cards & Workflow** — Create and edit job cards with priority ordering (`Urgent` → `Low`), atomic `JC-YYYY-XXXX` numbering, soft-removal/reactivation of unstarted services, mechanic assignment, status transitions with **full `JobCardStatusLog` audit history**, bulk cancel with optional reason note, and A4 print-friendly job cards.
+- **Mechanic "My Work" View** — Focused task queue with single-query tab counts and quick status updates.
+- **Authentication & RBAC** — Global login enforcement (`LoginRequiredMiddleware`), custom `User` model (`Admin`, `Manager`, `Receptionist`, `Mechanic`), `MechanicAccessMiddleware` (blocks restricted namespaces including `/admin/`), profile editing, password change, and staff account management.
 
-### Modelled, UI pending
-- **Service catalog** – named services with estimated duration (minutes).
-- **Job cards** – link a customer and vehicle, with job number, priority and remarks.
-- **Job card services** – each service line on a job card has an assigned mechanic, status, remarks, and start/completion timestamps.
+### UI / UX
+- Built with **Tailwind CSS** (replaces Bootstrap), inline SVG icons, responsive collapsible mobile sidebar drawer, active navigation states, soft-tinted semantic badges, accessible native `<dialog>` confirmation modals, dismissible notifications, and clean A4 print styling.
 
-## Tech stack
+## Tech Stack
 
-- Python 3
-- Django 6.0
-- PostgreSQL (via `psycopg2-binary`)
-- `django-environ` for configuration
-- Pillow
+- **Backend:** Python 3.12+, Django 6.0.7, PostgreSQL (`psycopg2-binary`), `django-environ`, Pillow
+- **Frontend:** Tailwind CSS (`v3.4` config + Play CDN default; optional local CLI build for production/offline)
 
-## Project structure
+## Project Structure
 
-```
-car_service_system/
+```text
+Car_Service_System/
 ├── manage.py
 ├── requirements.txt
+├── package.json                  # Optional Tailwind CSS build scripts
+├── tailwind.config.js
 ├── config/
-│   ├── settings/          # base.py, development.py, production.py
+│   ├── settings/                 # base.py, development.py, production.py
 │   ├── urls.py
 │   ├── wsgi.py
 │   └── asgi.py
 └── apps/
-    ├── accounts/          # custom User model with roles
-    ├── core/              # BaseModel (UUID pk, timestamps, is_active), constants
-    ├── customers/         # models, forms, views, urls, services, selectors
-    ├── vehicles/          # models, forms, choices
-    ├── services/          # service catalog
-    ├── jobcards/          # JobCard, JobCardService, status/priority choices
-    └── dashboard/         # templates and dashboard view
+    ├── accounts/                 # Custom User, roles, RBAC middleware/mixins, staff management
+    ├── core/                     # BaseModel, shared constants/normalizers, Tailwind form helpers
+    ├── customers/                # Customer CRUD, soft-archive service, selectors
+    ├── vehicles/                 # Vehicle CRUD, runtime validators, selectors
+    ├── services/                 # Service catalog CRUD & active toggle
+    ├── jobcards/                 # JobCard, JobCardService, JobCardStatusLog, workflow services
+    └── dashboard/                # Role-aware dashboard, static assets, Tailwind templates
 ```
 
-## Getting started
+## Getting Started
 
 ### Prerequisites
 - Python 3.12+
 - PostgreSQL running locally or reachable over the network
+- *(Optional)* Node.js 18+ if compiling Tailwind CSS locally for production/offline hosting
 
-### 1. Clone and create a virtual environment
+### 1. Clone and install dependencies
 
 ```bash
 git clone https://github.com/FazilPaachi/Car_Service_System.git
@@ -66,16 +65,17 @@ pip install -r requirements.txt
 ### 2. Create the database
 
 ```bash
-createdb car_service_db         # or create it with your preferred PostgreSQL tool
+createdb car_service_db
 ```
 
 ### 3. Configure environment variables
 
-Create a `.env` file in the project root (it is git-ignored):
+Create a `.env` file in the project root (git-ignored):
 
 ```env
 SECRET_KEY=change-me-to-a-long-random-string
 DEBUG=True
+ALLOWED_HOSTS=localhost,127.0.0.1
 
 DB_NAME=car_service_db
 DB_USER=postgres
@@ -84,7 +84,15 @@ DB_HOST=localhost
 DB_PORT=5432
 ```
 
-`SECRET_KEY` and all `DB_*` variables are required. `DEBUG` defaults to `True` if omitted.
+For production (`DJANGO_SETTINGS_MODULE=config.settings.production`), also set:
+
+```env
+ALLOWED_HOSTS=your-domain.com
+CSRF_TRUSTED_ORIGINS=https://your-domain.com
+SECURE_SSL_REDIRECT=True
+```
+
+Time zone defaults to `Asia/Kolkata`.
 
 ### 4. Migrate and run
 
@@ -94,44 +102,36 @@ python manage.py createsuperuser
 python manage.py runserver
 ```
 
-Then open:
+### 5. *(Optional)* Build Tailwind CSS locally
 
-| URL | Description |
-|---|---|
-| http://127.0.0.1:8000/ | Dashboard |
-| http://127.0.0.1:8000/customers/ | Customer list |
-| http://127.0.0.1:8000/customers/new/ | Add a customer |
-| http://127.0.0.1:8000/admin/ | Django admin |
+Templates currently load Tailwind Play CDN so the app renders immediately without a Node build step. For production or offline workshop networks:
 
-Until the vehicle, service and job card screens are built, use the Django admin to manage those records.
-
-## Data model overview
-
-```
-Customer 1───* Vehicle
-Customer 1───* JobCard *───1 Vehicle
-JobCard  1───* JobCardService *───1 Service
-JobCardService *───0..1 User (role = Mechanic)
+```bash
+npm install
+npm run build:css
 ```
 
-All domain models inherit from `BaseModel`, which provides a UUID primary key, `created_at`, `updated_at` and an indexed `is_active` flag.
+Then replace the CDN `<script>` tag in `base.html`, `accounts/login.html`, and `jobcards/jobcard_print.html` with:
+
+```html
+<link rel="stylesheet" href="{% static 'css/output.css' %}">
+```
+
+## Running Tests
+
+```bash
+python manage.py check
+python manage.py test
+```
+
+Test suites cover `accounts`, `customers`, `vehicles`, `services`, `jobcards`, and `dashboard`.
 
 ## Roadmap
 
-- [ ] Vehicle routes (add / edit / list per customer)
-- [ ] Customer edit view
-- [ ] Authentication, login-required views and role-based permissions
-- [ ] Job card creation and workflow (assign mechanics, track status)
-- [ ] Service catalog management screens
-- [ ] Dashboard metrics (open jobs, completed today, etc.)
-- [ ] Invoicing and billing
-- [ ] Tests
-
-## Running tests
-
-```bash
-python manage.py test
-```
+- [ ] Pricing on `Service`, line-item parts/consumables, tax calculation, and invoicing
+- [ ] Odometer reading recorded per job card
+- [ ] Customer SMS / WhatsApp / email ready-for-pickup notifications
+- [ ] Manager workload & turnaround-time analytics
 
 ## License
 

@@ -1,14 +1,21 @@
-<div class="alert alert-warning text-center">
-
-    <h5>No matching customer found</h5>
-
-    <p class="mb-3">
-        Try another search or create a new customer.
+<div class="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center shadow-sm">
+    <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-slate-500 mb-4">
+        <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+        </svg>
+    </div>
+    <h3 class="text-sm font-semibold text-slate-900">
+        {{ title|default:"No matching customer found" }}
+    </h3>
+    <p class="mt-1 text-sm text-slate-500">
+        {{ subtitle|default:"Try another search term or create a new customer." }}
     </p>
-
-    <a href="{% url 'customers:create' %}" class="btn btn-success">
-        <i class="bi bi-person-plus-fill"></i>
-        New Customer
-    </a>
-
+    {% if cta_url %}
+        <div class="mt-5">
+            <a href="{{ cta_url }}"
+               class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition">
+                {{ cta_label|default:"Create new" }}
+            </a>
+        </div>
+    {% endif %}
 </div>

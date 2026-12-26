@@ -1,271 +1,192 @@
 {% extends "base.html" %}
 
-{% block title %}
-{% if user.is_mechanic %}My Jobs{% else %}Job Cards{% endif %}
-{% endblock %}
+{% block title %}{% if user.is_mechanic %}My Jobs{% else %}Job Cards{% endif %}{% endblock %}
 
 {% block content %}
-
-<div class="d-flex justify-content-between align-items-center mb-4">
-
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
     <div>
-        <h2 class="mb-0">{% if user.is_mechanic %}My Jobs{% else %}Job Cards{% endif %}</h2>
-        <small class="text-muted">Most urgent first. Oldest first within the same priority.</small>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900">
+            {% if user.is_mechanic %}My Jobs{% else %}Job Cards{% endif %}
+        </h1>
+        <p class="mt-1 text-sm text-slate-500">Most urgent first. Oldest first within the same priority.</p>
     </div>
 
     {% if user.can_manage_jobs %}
-        <a href="{% url 'vehicles:list' %}" class="btn btn-success">
-            <i class="bi bi-clipboard-plus"></i>
-            New Job Card
+        <a href="{% url 'vehicles:list' %}"
+           class="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition">
+            + New Job Card
         </a>
     {% endif %}
-
 </div>
 
-<!-- Status filter -->
-<ul class="nav nav-pills mb-3">
-
-    <li class="nav-item">
-        <a class="nav-link {% if not current_status %}active{% endif %}"
-           href="{% querystring status=None %}">
-            All
-        </a>
-    </li>
-
+<!-- Status Filter Pills -->
+<div class="mb-4 flex flex-wrap gap-2">
+    <a href="{% querystring status=None page=None %}"
+       class="rounded-full px-3.5 py-1.5 text-xs font-semibold transition {% if not current_status %}bg-slate-900 text-white shadow-sm{% else %}bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50{% endif %}">
+        All
+    </a>
     {% for value, label in status_choices %}
-        <li class="nav-item">
-            <a class="nav-link {% if current_status == value %}active{% endif %}"
-               href="{% querystring status=value %}">
-                {{ label }}
-            </a>
-        </li>
+        <a href="{% querystring status=value page=None %}"
+           class="rounded-full px-3.5 py-1.5 text-xs font-semibold transition {% if current_status == value %}bg-slate-900 text-white shadow-sm{% else %}bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50{% endif %}">
+            {{ label }}
+        </a>
+    {% endfor %}
+</div>
+
+<!-- Search & Date Range Filter Card -->
+<form method="get" class="mb-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    {% if current_status %}
+        <input type="hidden" name="status" value="{{ current_status }}">
+    {% endif %}
+
+    {% for error in filter_form.non_field_errors %}
+        <div role="alert" class="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-800">
+            {{ error }}
+        </div>
     {% endfor %}
 
-</ul>
-
-<!-- Search and date range -->
-<form method="get" class="card shadow-sm mb-4">
-
-    <div class="card-body">
-
-        {% if current_status %}
-            <input type="hidden" name="status" value="{{ current_status }}">
-        {% endif %}
-
-        {% for error in filter_form.non_field_errors %}
-            <div class="alert alert-warning py-2">{{ error }}</div>
-        {% endfor %}
-
-        <div class="row g-3 align-items-end">
-
-            <div class="col-lg-5">
-                <label for="id_search" class="form-label">Search</label>
-                <input
-                    type="text"
-                    name="search"
-                    id="id_search"
-                    value="{{ search }}"
-                    class="form-control"
-                    placeholder="Job number, registration number, or customer"
-                    autocomplete="off">
-            </div>
-
-            <div class="col-sm-6 col-lg-2">
-                <label for="id_date_from" class="form-label">Created from</label>
-                <input
-                    type="date"
-                    name="date_from"
-                    id="id_date_from"
-                    value="{{ date_from|date:'Y-m-d' }}"
-                    class="form-control">
-            </div>
-
-            <div class="col-sm-6 col-lg-2">
-                <label for="id_date_to" class="form-label">Created to</label>
-                <input
-                    type="date"
-                    name="date_to"
-                    id="id_date_to"
-                    value="{{ date_to|date:'Y-m-d' }}"
-                    class="form-control">
-            </div>
-
-            <div class="col-lg-3 d-flex gap-2">
-
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-funnel"></i>
-                    Apply
-                </button>
-
-                {% if has_filters %}
-                    <a href="{% url 'jobcards:list' %}" class="btn btn-outline-secondary">
-                        Clear
-                    </a>
-                {% endif %}
-
-            </div>
-
+    <div class="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:items-end">
+        <div class="lg:col-span-5">
+            <label for="id_search" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Search</label>
+            <input type="text"
+                   name="search"
+                   id="id_search"
+                   value="{{ search }}"
+                   placeholder="Job number, registration, or customer"
+                   autocomplete="off"
+                   class="block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
         </div>
 
-    </div>
+        <div class="lg:col-span-2">
+            <label for="id_date_from" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">From</label>
+            <input type="date"
+                   name="date_from"
+                   id="id_date_from"
+                   value="{{ date_from|date:'Y-m-d' }}"
+                   class="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+        </div>
 
+        <div class="lg:col-span-2">
+            <label for="id_date_to" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">To</label>
+            <input type="date"
+                   name="date_to"
+                   id="id_date_to"
+                   value="{{ date_to|date:'Y-m-d' }}"
+                   class="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+        </div>
+
+        <div class="lg:col-span-3 flex gap-2">
+            <button type="submit"
+                    class="inline-flex flex-1 items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition">
+                Apply
+            </button>
+            {% if has_filters %}
+                <a href="{% url 'jobcards:list' %}"
+                   class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition">
+                    Clear
+                </a>
+            {% endif %}
+        </div>
+    </div>
 </form>
 
 {% if job_cards %}
-
     {% if has_filters %}
-        <p class="text-muted">
-            {{ job_cards|length }} job card{{ job_cards|length|pluralize }} found
-            {% if current_status %}· Status: {% for value, label in status_choices %}{% if value == current_status %}{{ label }}{% endif %}{% endfor %}{% endif %}
+        <p class="mb-3 text-sm text-slate-600">
+            <span class="font-semibold text-slate-900">{{ page_obj.paginator.count }}</span>
+            job card{{ page_obj.paginator.count|pluralize }} found
+            {% if current_status_label %} · Status: <span class="font-medium">{{ current_status_label }}</span>{% endif %}
             {% if date_from or date_to %}
                 · Created
                 {% if date_from and date_to %}{{ date_from|date:"d M Y" }} to {{ date_to|date:"d M Y" }}
                 {% elif date_from %}from {{ date_from|date:"d M Y" }}
                 {% else %}up to {{ date_to|date:"d M Y" }}{% endif %}
             {% endif %}
-            {% if search %}· "{{ search }}"{% endif %}
+            {% if search %} · "{{ search }}"{% endif %}
         </p>
     {% endif %}
 
-    <div class="card shadow-sm">
-
-        <div class="card-body">
-
-            <div class="table-responsive">
-
-            <table class="table table-hover align-middle mb-0">
-
-                <thead>
-
+    <div class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-sm">
+                <thead class="bg-slate-50">
                     <tr>
-                        <th>Job No.</th>
-                        <th>Priority</th>
-                        <th>Status</th>
-                        <th>Vehicle</th>
-                        <th>Customer</th>
-                        <th>Services</th>
-                        <th>Created</th>
-                        <th class="text-end">Actions</th>
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Job No.</th>
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Priority</th>
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Status</th>
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Vehicle</th>
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Customer</th>
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Progress</th>
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Created</th>
+                        <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">Actions</th>
                     </tr>
-
                 </thead>
-
-                <tbody>
-
-                {% for job in job_cards %}
-
-                    <tr>
-
-                        <td>
-                            <a href="{% url 'jobcards:detail' job.pk %}" class="fw-semibold text-decoration-none">
-                                {{ job.job_number }}
-                            </a>
-                        </td>
-
-                        <td>
-                            {% include "components/priority_badge.html" with priority=job.priority label=job.get_priority_display %}
-                        </td>
-
-                        <td>
-                            {% include "components/status_badge.html" with status=job.job_status label=job.job_status_label %}
-                        </td>
-
-                        <td>
-                            {% if user.can_manage_jobs %}
-                                <a href="{% url 'vehicles:detail' job.vehicle.pk %}" class="text-decoration-none">
-                                    {{ job.vehicle.registration_number }}
+                <tbody class="divide-y divide-slate-100 bg-white">
+                    {% for job in job_cards %}
+                        <tr class="hover:bg-slate-50 transition">
+                            <td class="whitespace-nowrap px-5 py-3.5 font-semibold font-mono text-xs">
+                                <a href="{% url 'jobcards:detail' job.pk %}" class="text-indigo-600 hover:text-indigo-800 text-sm font-sans font-semibold">
+                                    {{ job.job_number }}
                                 </a>
-                            {% else %}
-                                {{ job.vehicle.registration_number }}
-                            {% endif %}
-                            <br>
-                            <small class="text-muted">{{ job.vehicle.make }} {{ job.vehicle.model }}</small>
-                        </td>
-
-                        <td>
-                            {% if user.can_manage_jobs %}
-                                <a href="{% url 'customers:detail' job.customer.pk %}" class="text-decoration-none">
-                                    {{ job.customer.full_name }}
+                            </td>
+                            <td class="whitespace-nowrap px-5 py-3.5">
+                                {% include "components/priority_badge.html" with priority=job.priority label=job.get_priority_display %}
+                            </td>
+                            <td class="whitespace-nowrap px-5 py-3.5">
+                                {% include "components/status_badge.html" with status=job.job_status label=job.job_status_label %}
+                            </td>
+                            <td class="px-5 py-3.5">
+                                {% if user.can_manage_jobs %}
+                                    <a href="{% url 'vehicles:detail' job.vehicle.pk %}" class="font-medium text-slate-900 hover:text-indigo-600">
+                                        {{ job.vehicle.registration_number }}
+                                    </a>
+                                {% else %}
+                                    <span class="font-medium text-slate-900">{{ job.vehicle.registration_number }}</span>
+                                {% endif %}
+                                <div class="text-xs text-slate-500">{{ job.vehicle.make }} {{ job.vehicle.model }}</div>
+                            </td>
+                            <td class="px-5 py-3.5">
+                                {% if user.can_manage_jobs %}
+                                    <a href="{% url 'customers:detail' job.customer.pk %}" class="font-medium text-slate-900 hover:text-indigo-600">
+                                        {{ job.customer.full_name }}
+                                    </a>
+                                    <div class="text-xs text-slate-500">{{ job.customer.phone_number }}</div>
+                                {% else %}
+                                    <span class="text-slate-800">{{ job.customer.full_name }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="whitespace-nowrap px-5 py-3.5 text-slate-600">
+                                {{ job.completed_services }} / {{ job.total_services }} done
+                            </td>
+                            <td class="whitespace-nowrap px-5 py-3.5 text-slate-500">
+                                {{ job.created_at|date:"d M Y" }}
+                            </td>
+                            <td class="whitespace-nowrap px-5 py-3.5 text-right space-x-2">
+                                <a href="{% url 'jobcards:detail' job.pk %}"
+                                   class="inline-flex items-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition">
+                                    View
                                 </a>
-                                <br>
-                                <small class="text-muted">{{ job.customer.phone_number }}</small>
-                            {% else %}
-                                {{ job.customer.full_name }}
-                            {% endif %}
-                        </td>
-
-                        <td>
-                            {{ job.completed_services }} / {{ job.total_services }} done
-                        </td>
-
-                        <td>{{ job.created_at|date:"d M Y" }}</td>
-
-                        <td class="text-end text-nowrap">
-
-                            <a href="{% url 'jobcards:detail' job.pk %}" class="btn btn-outline-primary btn-sm">
-                                <i class="bi bi-eye"></i>
-                                View
-                            </a>
-
-                            <a href="{% url 'jobcards:print' job.pk %}" target="_blank" class="btn btn-outline-secondary btn-sm">
-                                <i class="bi bi-printer"></i>
-                                Print
-                            </a>
-
-                        </td>
-
-                    </tr>
-
-                {% endfor %}
-
+                                <a href="{% url 'jobcards:print' job.pk %}" target="_blank"
+                                   class="inline-flex items-center rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 transition">
+                                    Print
+                                </a>
+                            </td>
+                        </tr>
+                    {% endfor %}
                 </tbody>
-
             </table>
-
-            </div>
-
         </div>
-
     </div>
+
+    {% include "components/pagination.html" %}
 
 {% elif has_filters %}
-
-    <div class="alert alert-warning text-center">
-
-        <h5>No matching job card found</h5>
-
-        <p class="mb-3">Try a different status, date range, or search.</p>
-
-        <a href="{% url 'jobcards:list' %}" class="btn btn-outline-secondary btn-sm">
-            Clear filters
-        </a>
-
-    </div>
-
+    {% url 'jobcards:list' as clear_url %}
+    {% include "components/empty_state.html" with title="No matching job card found" subtitle="Try adjusting your status filter, date range, or search term." cta_url=clear_url cta_label="Clear Filters" %}
+{% elif user.is_mechanic %}
+    {% include "components/empty_state.html" with title="No jobs assigned to you yet" subtitle="Jobs appear here once a receptionist assigns a service to you." %}
 {% else %}
-
-    <div class="alert alert-info text-center">
-
-        {% if user.is_mechanic %}
-
-            <h5>No jobs assigned to you yet</h5>
-
-            <p class="mb-0">Jobs appear here when a receptionist assigns a service to you.</p>
-
-        {% else %}
-
-            <h5>No job cards yet</h5>
-
-            <p class="mb-3">Job cards are created from a vehicle.</p>
-
-            <a href="{% url 'vehicles:list' %}" class="btn btn-primary">
-                Choose a Vehicle
-            </a>
-
-        {% endif %}
-
-    </div>
-
+    {% url 'vehicles:list' as vehicles_url %}
+    {% include "components/empty_state.html" with title="No job cards yet" subtitle="Choose a vehicle to create your first job card." cta_url=vehicles_url cta_label="Choose a Vehicle" %}
 {% endif %}
-
 {% endblock %}

@@ -1,202 +1,183 @@
 {% extends "base.html" %}
 
-{% block title %}
-{{ vehicle.registration_number }}
-{% endblock %}
+{% block title %}{{ vehicle.registration_number }}{% endblock %}
 
 {% block content %}
-
-<div class="d-flex justify-content-between align-items-center mb-4">
-
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
     <div>
-        <h2 class="mb-0">{{ vehicle.registration_number }}</h2>
-        <span class="text-muted">{{ vehicle.make }} {{ vehicle.model }}{% if vehicle.variant %} {{ vehicle.variant }}
-            {% endif %}</span>
+        <a href="{% url 'customers:detail' vehicle.customer.pk %}" class="text-sm font-medium text-indigo-600 hover:text-indigo-700">
+            ← {{ vehicle.customer.full_name }}
+        </a>
+        <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900 font-mono">
+            {{ vehicle.registration_number }}
+        </h1>
+        <p class="mt-0.5 text-sm text-slate-500">
+            {{ vehicle.make }} {{ vehicle.model }}{% if vehicle.variant %} {{ vehicle.variant }}{% endif %}
+            {% if vehicle.manufacture_year %} · {{ vehicle.manufacture_year }}{% endif %}
+        </p>
     </div>
 
-    <div class="d-flex gap-2">
-
-        <a href="{% url 'customers:detail' vehicle.customer.pk %}" class="btn btn-outline-secondary">
-            <i class="bi bi-arrow-left"></i>
-            Back to Profile
+    <div class="flex flex-wrap gap-2">
+        <a href="{% url 'vehicles:update' vehicle.pk %}"
+           class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 transition">
+            Edit
         </a>
-
-        <a href="{% url 'jobcards:create' vehicle.pk %}" class="btn btn-success">
-            <i class="bi bi-clipboard-plus"></i>
-            Create Job Card
+        <button type="button"
+                data-dialog-open="archive-vehicle-dialog"
+                class="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3.5 py-2 text-sm font-medium text-rose-700 shadow-sm hover:bg-rose-50 transition">
+            Archive
+        </button>
+        <a href="{% url 'jobcards:create' vehicle.pk %}"
+           class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition">
+            + Create Job Card
         </a>
-
     </div>
-
 </div>
 
-<div class="row">
-
-    <div class="col-lg-4">
-
-        <div class="card shadow-sm mb-3">
-
-            <div class="card-header">
-                Owner
+<div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+    <!-- Owner card -->
+    <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm h-fit">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-4">Owner</h2>
+        <div class="flex items-center gap-3 mb-4">
+            <span class="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-50 text-sm font-semibold text-indigo-700 ring-1 ring-indigo-100 uppercase">
+                {{ vehicle.customer.full_name|slice:":2" }}
+            </span>
+            <div class="min-w-0">
+                <p class="font-semibold text-slate-900 truncate">{{ vehicle.customer.full_name }}</p>
+                <p class="text-sm text-slate-500">{{ vehicle.customer.phone_number }}</p>
             </div>
-
-            <div class="card-body">
-
-                <h5>{{ vehicle.customer.full_name }}</h5>
-
-                <p class="text-muted mb-3">
-                    📞 {{ vehicle.customer.phone_number }}
-                </p>
-
-                <a href="{% url 'customers:detail' vehicle.customer.pk %}" class="btn btn-outline-primary btn-sm">
-                    View Profile
-                </a>
-
-            </div>
-
         </div>
-
+        <a href="{% url 'customers:detail' vehicle.customer.pk %}"
+           class="inline-flex w-full items-center justify-center rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition">
+            View Customer Profile
+        </a>
     </div>
 
-    <div class="col-lg-8">
+    <!-- Specs + History -->
+    <div class="lg:col-span-2 space-y-6">
+        <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 class="text-base font-semibold text-slate-900 mb-4">Vehicle Specifications</h2>
 
-        <div class="card shadow-sm mb-3">
-
-            <div class="card-header">
-                Vehicle Information
-            </div>
-
-            <div class="card-body">
-
-                <div class="row">
-
-                    <div class="col-md-6 mb-3">
-                        <strong>Registration Number</strong><br>
-                        {{ vehicle.registration_number }}
-                    </div>
-
-                    <div class="col-md-6 mb-3">
-                        <strong>Category</strong><br>
-                        {{ vehicle.get_category_display|default:"—" }}
-                    </div>
-
-                    <div class="col-md-4 mb-3">
-                        <strong>Make</strong><br>
-                        {{ vehicle.make }}
-                    </div>
-
-                    <div class="col-md-4 mb-3">
-                        <strong>Model</strong><br>
-                        {{ vehicle.model }}
-                    </div>
-
-                    <div class="col-md-4 mb-3">
-                        <strong>Variant</strong><br>
-                        {{ vehicle.variant|default:"—" }}
-                    </div>
-
-                    <div class="col-md-4 mb-3">
-                        <strong>Year</strong><br>
-                        {{ vehicle.manufacture_year|default:"—" }}
-                    </div>
-
-                    <div class="col-md-4 mb-3">
-                        <strong>Color</strong><br>
-                        {{ vehicle.color|default:"—" }}
-                    </div>
-
-                    <div class="col-md-4 mb-3">
-                        <strong>Odometer</strong><br>
-                        {% if vehicle.odometer_reading is not None %}{{ vehicle.odometer_reading }} km{% else %}—{%
-                        endif %}
-                    </div>
-
-                    <div class="col-md-6 mb-3">
-                        <strong>Fuel Type</strong><br>
-                        {{ vehicle.get_fuel_type_display|default:"—" }}
-                    </div>
-
-                    <div class="col-md-6 mb-3">
-                        <strong>Transmission</strong><br>
-                        {{ vehicle.get_transmission_display|default:"—" }}
-                    </div>
-
-                    <div class="col-md-6 mb-3">
-                        <strong>Chassis Number</strong><br>
-                        {{ vehicle.chassis_number|default:"—" }}
-                    </div>
-
-                    <div class="col-md-6 mb-3">
-                        <strong>Engine Number</strong><br>
-                        {{ vehicle.engine_number|default:"—" }}
-                    </div>
-
+            <dl class="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-5 text-sm">
+                <div>
+                    <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Registration</dt>
+                    <dd class="mt-1 font-semibold font-mono text-slate-900">{{ vehicle.registration_number }}</dd>
                 </div>
-
-            </div>
-
+                <div>
+                    <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Category</dt>
+                    <dd class="mt-1 font-medium text-slate-900">{{ vehicle.get_category_display|default:"—" }}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Year</dt>
+                    <dd class="mt-1 font-medium text-slate-900">{{ vehicle.manufacture_year|default:"—" }}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Make</dt>
+                    <dd class="mt-1 font-medium text-slate-900">{{ vehicle.make }}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Model</dt>
+                    <dd class="mt-1 font-medium text-slate-900">{{ vehicle.model }}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Variant</dt>
+                    <dd class="mt-1 font-medium text-slate-900">{{ vehicle.variant|default:"—" }}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Color</dt>
+                    <dd class="mt-1 font-medium text-slate-900">{{ vehicle.color|default:"—" }}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Fuel Type</dt>
+                    <dd class="mt-1 font-medium text-slate-900">{{ vehicle.get_fuel_type_display|default:"—" }}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Transmission</dt>
+                    <dd class="mt-1 font-medium text-slate-900">{{ vehicle.get_transmission_display|default:"—" }}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Odometer</dt>
+                    <dd class="mt-1 font-medium text-slate-900">{% if vehicle.odometer_reading is not None %}{{ vehicle.odometer_reading }} km{% else %}—{% endif %}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Chassis Number</dt>
+                    <dd class="mt-1 font-mono text-xs text-slate-800">{{ vehicle.chassis_number|default:"—" }}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Engine Number</dt>
+                    <dd class="mt-1 font-mono text-xs text-slate-800">{{ vehicle.engine_number|default:"—" }}</dd>
+                </div>
+            </dl>
         </div>
 
-        <div class="card shadow-sm">
-
-            <div class="card-header">
-                Service History
+        <div class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+            <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+                <h2 class="text-base font-semibold text-slate-900">Service History</h2>
             </div>
 
-            <div class="card-body">
-
-                {% with job_cards=vehicle.job_cards.all %}
-
+            {% with job_cards=vehicle.job_cards.all %}
                 {% if job_cards %}
-
-                <table class="table table-hover mb-0">
-
-                    <thead>
-
-                        <tr>
-                            <th>Job No.</th>
-                            <th>Date</th>
-                            <th>Priority</th>
-                        </tr>
-
-                    </thead>
-
-                    <tbody>
-
-                        {% for job in job_cards %}
-
-                        <tr>
-                            <td>
-                                <a href="{% url 'jobcards:detail' job.pk %}" class="fw-semibold text-decoration-none">
-                                    {{ job.job_number }}
-                                </a>
-                            </td>
-                            <td>{{ job.created_at|date:"d M Y" }}</td>
-                            <td>{{ job.get_priority_display }}</td>
-                        </tr>
-
-                        {% endfor %}
-
-                    </tbody>
-
-                </table>
-
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-slate-200 text-sm">
+                            <thead class="bg-slate-50">
+                                <tr>
+                                    <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Job No.</th>
+                                    <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Date</th>
+                                    <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Priority</th>
+                                    <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 bg-white">
+                                {% for job in job_cards %}
+                                    <tr class="hover:bg-slate-50 transition">
+                                        <td class="whitespace-nowrap px-5 py-3.5 font-semibold">
+                                            <a href="{% url 'jobcards:detail' job.pk %}" class="text-indigo-600 hover:text-indigo-800">
+                                                {{ job.job_number }}
+                                            </a>
+                                        </td>
+                                        <td class="whitespace-nowrap px-5 py-3.5 text-slate-600">
+                                            {{ job.created_at|date:"d M Y" }}
+                                        </td>
+                                        <td class="whitespace-nowrap px-5 py-3.5">
+                                            {% include "components/priority_badge.html" with priority=job.priority label=job.get_priority_display %}
+                                        </td>
+                                        <td class="whitespace-nowrap px-5 py-3.5 text-right">
+                                            <a href="{% url 'jobcards:detail' job.pk %}"
+                                               class="text-xs font-medium text-indigo-600 hover:text-indigo-800">
+                                                Open →
+                                            </a>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
                 {% else %}
-
-                <p class="text-muted mb-0">
-                    No service history yet.
-                </p>
-
+                    <div class="px-5 py-10 text-center">
+                        <p class="text-sm text-slate-500">No service history recorded yet.</p>
+                    </div>
                 {% endif %}
-
-                {% endwith %}
-
-            </div>
-
+            {% endwith %}
         </div>
-
     </div>
-
 </div>
-{% endif %}
+
+<!-- Archive confirmation dialog -->
+<dialog id="archive-vehicle-dialog" class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+    <h3 class="text-lg font-semibold text-slate-900">Archive vehicle?</h3>
+    <p class="mt-2 text-sm text-slate-500">
+        <strong>{{ vehicle.registration_number }}</strong> will be removed from active lists. Archiving is blocked if open job cards remain.
+    </p>
+    <form method="post" action="{% url 'vehicles:archive' vehicle.pk %}" class="mt-6 flex justify-end gap-2.5">
+        {% csrf_token %}
+        <button type="button" data-dialog-close
+                class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition">
+            Cancel
+        </button>
+        <button type="submit"
+                class="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 transition">
+            Archive Vehicle
+        </button>
+    </form>
+</dialog>
 {% endblock %}

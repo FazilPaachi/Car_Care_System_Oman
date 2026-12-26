@@ -1,17 +1,27 @@
-<form method="get" class="mb-4">
-    <div class="input-group input-group-lg">
-        <input
-            type="text"
-            name="search"
-            value="{{ search }}"
-            class="form-control"
-            placeholder="{{ search_placeholder|default:'Search by name, phone number, or registration number' }}"
-            autocomplete="off"
-        >
-
-        <button class="btn btn-primary" type="submit">
-            <i class="bi bi-search"></i>
-            Search
-        </button>
+<form method="get" class="mb-6">
+    <div class="flex flex-col sm:flex-row gap-2.5">
+        <div class="relative flex-1">
+            <svg class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+            </svg>
+            <input type="text"
+                   name="search"
+                   value="{{ search }}"
+                   placeholder="{{ search_placeholder|default:'Search by name, phone number, or registration number' }}"
+                   autocomplete="off"
+                   class="block w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-900 placeholder-slate-400 shadow-sm transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+        </div>
+        <div class="flex gap-2">
+            <button type="submit"
+                    class="inline-flex flex-1 sm:flex-none items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition">
+                Search
+            </button>
+            {% if search %}
+                <a href="{{ request.path }}"
+                   class="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 transition">
+                    Clear
+                </a>
+            {% endif %}
+        </div>
     </div>
 </form>
