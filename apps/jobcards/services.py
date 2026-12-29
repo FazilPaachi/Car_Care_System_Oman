@@ -206,6 +206,7 @@ def assign_technician(line, technician):
                 locked.status = JobStatus.NOT_STARTED
 
         locked.save(update_fields=["technician", "status", "updated_at"])
+        JobCard.objects.filter(pk=locked.job_card_id).update(updated_at=timezone.now())
 
     return locked
 
@@ -264,6 +265,7 @@ def change_status(line, new_status, user, note=""):
         locked.save(
             update_fields=["status", "started_at", "completed_at", "updated_at"]
         )
+        JobCard.objects.filter(pk=locked.job_card_id).update(updated_at=now)
 
         JobCardStatusLog.objects.create(
             job_card_service=locked,
@@ -309,6 +311,9 @@ def cancel_job_card(job_card, user, note=""):
                 note=note or "Job card cancelled.",
             )
             cancelled_count += 1
+
+        if cancelled_count:
+            JobCard.objects.filter(pk=job_card.pk).update(updated_at=timezone.now())
 
     return cancelled_count
 

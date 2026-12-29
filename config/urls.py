@@ -28,5 +28,6 @@ urlpatterns = [
     path("jobcards/", include("apps.jobcards.urls")),
     path("billing/", include("apps.billing.urls")),
     path("closing/", include("apps.dailyclosing.urls")),
+    path("stocks/", include("apps.inventory.urls")),
     path("notifications/", include("apps.notifications.urls")),
 ]

@@ -129,6 +129,101 @@
                     btn.closest("[role='alert']")?.remove();
                 });
             });
+
+            // Reusable live job-card status polling for Admin / Receptionist views
+            window.initLiveJobSync = function (endpointUrl, containerId, intervalMs) {
+                const container = document.getElementById(containerId);
+                if (!container || !endpointUrl) return;
+
+                const labelEl = container.querySelector("[data-live-label]");
+                const dotEl = container.querySelector("[data-live-dot]");
+                const refreshBtn = container.querySelector("[data-live-refresh]");
+                let baselineSig = null;
+                let pendingReload = false;
+                let inFlight = false;
+                const pollEvery = intervalMs || 10000;
+
+                if (refreshBtn) {
+                    refreshBtn.addEventListener("click", function () {
+                        window.location.reload();
+                    });
+                }
+
+                function isUserBusy() {
+                    if (document.querySelector("dialog[open]")) return true;
+                    const active = document.activeElement;
+                    if (!active) return false;
+                    const tag = (active.tagName || "").toUpperCase();
+                    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+                }
+
+                function setBanner(text, tone) {
+                    if (labelEl) labelEl.textContent = text;
+                    if (dotEl) {
+                        dotEl.className = "h-2 w-2 rounded-full " + (
+                            tone === "update"
+                                ? "bg-amber-500 animate-ping"
+                                : tone === "error"
+                                    ? "bg-rose-400"
+                                    : "bg-emerald-500"
+                        );
+                    }
+                }
+
+                async function checkForUpdates() {
+                    if (document.hidden || inFlight) return;
+                    inFlight = true;
+                    try {
+                        const res = await fetch(endpointUrl, {
+                            cache: "no-store",
+                            headers: { "X-Requested-With": "XMLHttpRequest" }
+                        });
+                        if (!res.ok) return;
+                        const data = await res.json();
+                        if (!data || !data.signature) return;
+
+                        if (baselineSig === null) {
+                            baselineSig = data.signature;
+                            setBanner("Live · " + (data.server_time || "now"), "live");
+                            return;
+                        }
+
+                        if (data.signature !== baselineSig) {
+                            pendingReload = true;
+                            if (isUserBusy()) {
+                                setBanner("Update ready · Refresh", "update");
+                            } else {
+                                setBanner("Updating…", "update");
+                                setTimeout(function () {
+                                    if (!isUserBusy() && !document.hidden) {
+                                        window.location.reload();
+                                    } else {
+                                        setBanner("Update ready · Refresh", "update");
+                                    }
+                                }, 700);
+                            }
+                        } else if (!pendingReload) {
+                            setBanner("Live · " + (data.server_time || "now"), "live");
+                        }
+                    } catch (_) {
+                        setBanner("Sync paused", "error");
+                    } finally {
+                        inFlight = false;
+                    }
+                }
+
+                checkForUpdates();
+                setInterval(checkForUpdates, pollEvery);
+                document.addEventListener("visibilitychange", function () {
+                    if (!document.hidden) {
+                        if (pendingReload && !isUserBusy()) {
+                            window.location.reload();
+                        } else {
+                            checkForUpdates();
+                        }
+                    }
+                });
+            };
         })();
     </script>
 

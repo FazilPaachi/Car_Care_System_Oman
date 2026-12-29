@@ -256,17 +256,30 @@ def create_quick_sale(
                 )
 
                 if valid_items:
+                    from apps.inventory.services import deduct_stock_for_sale_item
+
                     for item in valid_items:
                         qty = Decimal(str(item.get("quantity", "1")))
                         price = quantize_money(item.get("unit_price", "0"))
+                        item_type = item.get("item_type", ItemType.SERVICE)
+                        item_category = item.get("item_category", ItemCategory.GENERAL)
+                        desc = item["description"].strip()
                         InvoiceItem.objects.create(
                             invoice=invoice,
-                            item_type=item.get("item_type", ItemType.SERVICE),
-                            item_category=item.get("item_category", ItemCategory.GENERAL),
-                            description=item["description"].strip(),
+                            item_type=item_type,
+                            item_category=item_category,
+                            description=desc,
                             quantity=qty,
                             unit_price=price,
                         )
+                        if item_type == ItemType.PART and not is_internal_garage:
+                            deduct_stock_for_sale_item(
+                                description=desc,
+                                quantity=qty,
+                                category=item_category,
+                                reference=invoice.external_bill_no or invoice.invoice_number,
+                                user=user_obj,
+                            )
                 elif is_internal_garage:
                     InvoiceItem.objects.create(
                         invoice=invoice,
@@ -288,7 +301,7 @@ def create_quick_sale(
                     and payment_method
                     and invoice.total_amount > Decimal("0")
                 ):
-                    record_payment(
+                    invoice = record_payment(
                         invoice,
                         amount=invoice.total_amount,
                         payment_method=payment_method,
@@ -326,6 +339,15 @@ def add_invoice_item(
             quantity=quantity,
             unit_price=quantize_money(unit_price),
         )
+        if item_type == ItemType.PART and not locked.is_internal_garage:
+            from apps.inventory.services import deduct_stock_for_sale_item
+
+            deduct_stock_for_sale_item(
+                description=description.strip(),
+                quantity=quantity,
+                category=item_category,
+                reference=locked.external_bill_no or locked.invoice_number,
+            )
         return recalculate_invoice(locked)
 
 

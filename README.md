@@ -38,5 +38,32 @@ python manage.py makemigrations --check --dry-run
 python manage.py test
 ```
 
-> **Privacy Note:** Real workshop spreadsheets (`*.xlsx`, `*.xls`) are ignored via `.gitignore` and must never be committed.
+## Client Demo / Staging Preview
 
+Seed a full, realistic Oman workshop dataset (customers, vehicles, job cards, multi-day wash/lube/material sales, expenses, stocks with low-stock alerts, yesterday's closed report, and demo Manager/Mechanic logins):
+
+```bash
+python manage.py seed_demo_data --password "YourStrongDemoPassword!"
+```
+
+- Demo logins created: `demo_manager` (Manager) and `demo_mechanic` (Mechanic).
+- Open `demo_mechanic` in a second tab or phone to mark a job **Completed** and watch the `demo_manager` Dashboard / Job Card screens auto-update.
+- Safe to run repeatedly — skips duplicate transactions if demo bills (`DM-*`) already exist.
+
+### Deploy to Render (24/7 Blueprint)
+This repo includes `Dockerfile`, `entrypoint.sh`, and `render.yaml`. Connect the GitHub repo in Render → **New Blueprint Instance** to provision a PostgreSQL database and web service automatically with `SEED_DEMO_DATA=true`. Check `DEMO_PASSWORD` in your Render service's Environment tab for the generated demo password.
+
+### Deploy with Docker / Google Cloud Run
+```bash
+docker build -t car-care-oman .
+docker run -p 8080:8080 \
+  -e SECRET_KEY="long-random-secret" \
+  -e ALLOWED_HOSTS="*" \
+  -e CSRF_TRUSTED_ORIGINS="https://your-service-url.run.app" \
+  -e DATABASE_URL="postgres://user:pass@host:5432/dbname" \
+  -e SEED_DEMO_DATA="true" \
+  -e DEMO_PASSWORD="YourStrongDemoPassword!" \
+  car-care-oman
+```
+
+> **Privacy Note:** Real workshop spreadsheets (`*.xlsx`, `*.xls`) are ignored via `.gitignore` and must never be committed.

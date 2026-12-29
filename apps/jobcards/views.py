@@ -1,8 +1,14 @@
+import hashlib
+import json
+from datetime import timedelta
+
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import Exists, OuterRef, Prefetch
+from django.db.models import Count, Exists, Max, OuterRef, Prefetch, Q
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.functional import cached_property
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
@@ -13,6 +19,7 @@ from apps.core.constants import DEFAULT_PAGE_SIZE
 from apps.vehicles.models import Vehicle
 
 from .choices import JobCardStatus, JobStatus
+from .exports import build_job_cards_workbook
 from .forms import (
     AssignMechanicForm,
     JobCardEditForm,
@@ -491,3 +498,161 @@ class UpdateStatusView(View):
             return redirect(next_url)
 
         return redirect("jobcards:detail", pk=line.job_card_id)
+
+
+class JobCardExportView(StaffRequiredMixin, View):
+    """Export filtered or ranged (today/week/month) job cards to Excel (.xlsx)."""
+
+    def get(self, request):
+        today = timezone.localdate()
+        range_key = request.GET.get("range", "")
+        form = JobCardFilterForm(request.GET)
+        form.is_valid()
+        data = form.cleaned_data
+        range_error = bool(form.non_field_errors())
+
+        date_from = None if range_error else data.get("date_from")
+        date_to = None if range_error else data.get("date_to")
+        title = "Job Cards Report"
+        tag = "filtered"
+
+        if range_key == "today":
+            date_from = date_to = today
+            title = "Daily Job Cards Report"
+            tag = f"daily_{today.isoformat()}"
+        elif range_key == "week":
+            date_from = today - timedelta(days=today.weekday())
+            date_to = today
+            title = "Weekly Job Cards Report"
+            tag = f"weekly_{date_from.isoformat()}_to_{date_to.isoformat()}"
+        elif range_key == "month":
+            date_from = today.replace(day=1)
+            date_to = today
+            title = "Monthly Job Cards Report"
+            tag = f"monthly_{today.strftime('%Y-%m')}"
+        elif date_from or date_to:
+            tag = f"{date_from.isoformat() if date_from else 'start'}_to_{date_to.isoformat() if date_to else 'now'}"
+
+        queryset = get_job_cards(
+            search=data.get("search", ""),
+            user=request.user,
+            status=data.get("status", ""),
+            date_from=date_from,
+            date_to=date_to,
+        )
+
+        subtitle_parts = []
+        if date_from or date_to:
+            subtitle_parts.append(
+                f"Date: {date_from.strftime('%d %b %Y') if date_from else 'Any'} — "
+                f"{date_to.strftime('%d %b %Y') if date_to else 'Any'}"
+            )
+        if data.get("status"):
+            subtitle_parts.append(f"Status: {dict(JobCardStatus.choices).get(data['status'], data['status'])}")
+        if data.get("search"):
+            subtitle_parts.append(f"Search: {data['search']}")
+
+        buf = build_job_cards_workbook(
+            queryset,
+            title=title,
+            subtitle=" | ".join(subtitle_parts),
+        )
+        filename = f"job_cards_{tag}.xlsx"
+        response = HttpResponse(
+            buf.getvalue(),
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        response["Content-Disposition"] = f'attachment; filename="{filename}"'
+        return response
+
+
+class JobCardLiveSnapshotView(StaffRequiredMixin, View):
+    """
+    Lightweight polling endpoint so Admin / Receptionist views auto-update
+    whenever a mechanic updates a service status (e.g., marks Completed).
+    """
+
+    def get(self, request):
+        job_card_id = (request.GET.get("job_card") or "").strip()
+
+        if job_card_id:
+            try:
+                job_card = get_object_or_404(JobCard, pk=job_card_id, is_active=True)
+            except (ValueError, ValidationError):
+                return JsonResponse({"error": "Invalid job card ID."}, status=400)
+
+            lines = list(
+                JobCardService.objects.filter(job_card=job_card, is_active=True)
+                .order_by("created_at")
+                .values("pk", "status", "technician_id", "updated_at")
+            )
+            statuses = [row["status"] for row in lines]
+            overall = overall_status(statuses)
+            payload_state = {
+                "job_card_id": str(job_card.pk),
+                "job_updated": job_card.updated_at.isoformat() if job_card.updated_at else "",
+                "overall": overall,
+                "lines": [
+                    {
+                        "id": str(row["pk"]),
+                        "status": row["status"],
+                        "tech": str(row["technician_id"] or ""),
+                        "updated": row["updated_at"].isoformat() if row["updated_at"] else "",
+                    }
+                    for row in lines
+                ],
+            }
+            signature = hashlib.sha256(
+                json.dumps(payload_state, sort_keys=True).encode("utf-8")
+            ).hexdigest()[:16]
+            return JsonResponse(
+                {
+                    "signature": signature,
+                    "overall_status": overall,
+                    "overall_status_label": JobCardStatus(overall).label,
+                    "completed_count": statuses.count(JobStatus.COMPLETED),
+                    "total_count": len(statuses),
+                    "server_time": timezone.localtime().strftime("%H:%M:%S"),
+                },
+                headers={"Cache-Control": "no-store"},
+            )
+
+        jc_stats = JobCard.objects.filter(is_active=True).aggregate(
+            total=Count("pk"),
+            latest=Max("updated_at"),
+        )
+        svc_stats = JobCardService.objects.filter(
+            is_active=True, job_card__is_active=True
+        ).aggregate(
+            total=Count("pk"),
+            latest=Max("updated_at"),
+            not_started=Count("pk", filter=Q(status=JobStatus.NOT_STARTED)),
+            in_progress=Count("pk", filter=Q(status=JobStatus.IN_PROGRESS)),
+            waiting=Count("pk", filter=Q(status=JobStatus.WAITING_FOR_PARTS)),
+            completed=Count("pk", filter=Q(status=JobStatus.COMPLETED)),
+            cancelled=Count("pk", filter=Q(status=JobStatus.CANCELLED)),
+        )
+        payload_state = {
+            "jc_total": jc_stats["total"],
+            "jc_latest": jc_stats["latest"].isoformat() if jc_stats["latest"] else "",
+            "svc_total": svc_stats["total"],
+            "svc_latest": svc_stats["latest"].isoformat() if svc_stats["latest"] else "",
+            "not_started": svc_stats["not_started"],
+            "in_progress": svc_stats["in_progress"],
+            "waiting": svc_stats["waiting"],
+            "completed": svc_stats["completed"],
+            "cancelled": svc_stats["cancelled"],
+        }
+        signature = hashlib.sha256(
+            json.dumps(payload_state, sort_keys=True).encode("utf-8")
+        ).hexdigest()[:16]
+        return JsonResponse(
+            {
+                "signature": signature,
+                "job_count": jc_stats["total"],
+                "service_completed": svc_stats["completed"],
+                "service_in_progress": svc_stats["in_progress"],
+                "server_time": timezone.localtime().strftime("%H:%M:%S"),
+            },
+            headers={"Cache-Control": "no-store"},
+        )

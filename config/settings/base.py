@@ -54,6 +54,7 @@ INSTALLED_APPS = [
     'apps.vehicles',
     'apps.billing',
     'apps.dailyclosing',
+    'apps.inventory',
     'apps.notifications',
     'apps.core'
 
@@ -63,6 +64,7 @@ AUTH_USER_MODEL = "accounts.User"
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -95,10 +97,14 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 
 # Database
-# PostgreSQL by default; set DB_ENGINE=sqlite3 in .env for lightweight local dev/CI.
+# Supports DATABASE_URL (Render/Railway/Cloud SQL), DB_ENGINE=sqlite3, or PostgreSQL vars.
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
 
-if env("DB_ENGINE", default="postgresql").lower() in ("sqlite", "sqlite3"):
+if env("DATABASE_URL", default=""):
+    DATABASES = {
+        'default': env.db("DATABASE_URL"),
+    }
+elif env("DB_ENGINE", default="postgresql").lower() in ("sqlite", "sqlite3"):
     DATABASES = {
         'default': {
             "ENGINE": "django.db.backends.sqlite3",

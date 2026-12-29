@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.test import TestCase
 from django.urls import reverse
 
@@ -32,7 +34,7 @@ class ServiceTests(TestCase):
         self.assertEqual(response.status_code, 302)
         service.refresh_from_db()
         self.assertEqual(service.name, "3D Wheel Alignment")
-        self.assertEqual(str(service.base_price), "750.00")
+        self.assertEqual(service.base_price, Decimal("750.000"))
 
         toggle = self.client.post(
             reverse("services:toggle_active", kwargs={"pk": service.pk})

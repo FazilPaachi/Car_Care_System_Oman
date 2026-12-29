@@ -6,7 +6,9 @@ from .views import (
     JobCardCreateView,
     JobCardDetailView,
     JobCardEditView,
+    JobCardExportView,
     JobCardListView,
+    JobCardLiveSnapshotView,
     JobCardPrintView,
     MyWorkView,
     UpdateStatusView,
@@ -16,6 +18,8 @@ app_name = "jobcards"
 
 urlpatterns = [
     path("", JobCardListView.as_view(), name="list"),
+    path("export.xlsx", JobCardExportView.as_view(), name="export_xlsx"),
+    path("live-status/", JobCardLiveSnapshotView.as_view(), name="live_snapshot"),
     path("my-work/", MyWorkView.as_view(), name="my_work"),
     path("<uuid:pk>/", JobCardDetailView.as_view(), name="detail"),
     path("<uuid:pk>/edit/", JobCardEditView.as_view(), name="edit"),

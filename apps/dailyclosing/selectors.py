@@ -76,9 +76,12 @@ def compute_daily_summary(target_date, opening_cash=None):
     lube_oil_total = Decimal("0")
     lube_filter_total = Decimal("0")
     lube_plug_total = Decimal("0")
+    lube_material_total = Decimal("0")
     lube_labour_total = Decimal("0")
     lube_tax_total = Decimal("0")
     material_sales_total = Decimal("0")
+    material_tax_total = Decimal("0")
+    material_discount_total = Decimal("0")
     jobcard_sales_total = Decimal("0")
     discount_total = Decimal("0")
     tax_total = Decimal("0")
@@ -87,6 +90,7 @@ def compute_daily_summary(target_date, opening_cash=None):
     lube_invoices = []
     material_lines = []
     wash_invoices = []
+    jobcard_invoices = []
 
     for inv in revenue_invoices:
         discount_total += inv.discount_amount
@@ -111,6 +115,8 @@ def compute_daily_summary(target_date, opening_cash=None):
                         lube_filter_total += item.line_total
                     elif item.item_category == ItemCategory.PLUG:
                         lube_plug_total += item.line_total
+                    elif item.item_category == ItemCategory.MATERIAL:
+                        lube_material_total += item.line_total
                     elif item.item_category == ItemCategory.LABOUR:
                         lube_labour_total += item.line_total
             # Net lube contribution includes lube tax minus lube discount
@@ -124,20 +130,34 @@ def compute_daily_summary(target_date, opening_cash=None):
 
         elif inv.sale_type == SaleType.MATERIAL:
             material_sales_total += inv.total_amount
+            material_tax_total += inv.tax_amount
+            material_discount_total += inv.discount_amount
             for item in inv.items.all():
                 material_lines.append((inv, item))
 
         else:
+            jobcard_invoices.append(inv)
             jobcard_sales_total += inv.total_amount
 
     # Payments received on target_date (exact cash vs card/bank tracking)
-    day_payments = Payment.objects.filter(
-        is_active=True,
-        payment_date=target_date,
-        invoice__is_active=True,
-    ).exclude(invoice__payment_status=PaymentStatus.VOID)
+    day_payments_qs = (
+        Payment.objects.filter(
+            is_active=True,
+            payment_date=target_date,
+            invoice__is_active=True,
+        )
+        .exclude(invoice__payment_status=PaymentStatus.VOID)
+        .select_related(
+            "invoice",
+            "invoice__customer",
+            "invoice__job_card",
+            "invoice__job_card__vehicle",
+            "recorded_by",
+        )
+        .order_by("paid_at", "created_at")
+    )
 
-    payment_totals = day_payments.aggregate(
+    payment_totals = day_payments_qs.aggregate(
         cash=Sum("amount", filter=Q(payment_method=PaymentMethod.CASH)),
         card=Sum("amount", filter=Q(payment_method=PaymentMethod.CARD)),
         bank=Sum("amount", filter=Q(payment_method=PaymentMethod.BANK_TRANSFER)),
@@ -200,11 +220,19 @@ def compute_daily_summary(target_date, opening_cash=None):
 
     # Prior-day collections settled today (helps reconcile Sales vs Payments collected)
     prior_day_collected = quantize_money(
-        day_payments.exclude(invoice__sale_date=target_date).aggregate(
+        day_payments_qs.exclude(invoice__sale_date=target_date).aggregate(
             total=Sum("amount")
         )["total"]
         or 0
     )
+    prior_day_cash_collected = quantize_money(
+        day_payments_qs.exclude(invoice__sale_date=target_date)
+        .filter(payment_method=PaymentMethod.CASH)
+        .aggregate(total=Sum("amount"))["total"]
+        or 0
+    )
+
+    day_payments = list(day_payments_qs)
 
     return {
         "date": target_date,
@@ -215,9 +243,12 @@ def compute_daily_summary(target_date, opening_cash=None):
         "lube_oil_total": quantize_money(lube_oil_total),
         "lube_filter_total": quantize_money(lube_filter_total),
         "lube_plug_total": quantize_money(lube_plug_total),
+        "lube_material_total": quantize_money(lube_material_total),
         "lube_labour_total": quantize_money(lube_labour_total),
         "lube_tax_total": quantize_money(lube_tax_total),
         "material_sales_total": material_sales_total,
+        "material_tax_total": quantize_money(material_tax_total),
+        "material_discount_total": quantize_money(material_discount_total),
         "jobcard_sales_total": jobcard_sales_total,
         "total_sales": total_sales,
         "discount_total": quantize_money(discount_total),
@@ -228,6 +259,7 @@ def compute_daily_summary(target_date, opening_cash=None):
         "other_collected_total": other_collected,
         "non_cash_collected_total": total_non_cash_collected,
         "prior_day_collected_total": prior_day_collected,
+        "prior_day_cash_collected_total": prior_day_cash_collected,
         "pending_credit_total": pending_credit_total,
         "garage_wash_count": len(garage_washes),
         "cash_expenses_total": cash_expenses,
@@ -240,6 +272,8 @@ def compute_daily_summary(target_date, opening_cash=None):
         "wash_invoices": wash_invoices,
         "garage_washes": garage_washes,
         "material_lines": material_lines,
+        "jobcard_invoices": jobcard_invoices,
+        "day_payments": day_payments,
         "pending_invoices": pending_invoices,
         "expenses": expenses,
         "invoice_count": len(day_invoices),

@@ -12,10 +12,37 @@
     </div>
 
     {% if user.can_manage_jobs %}
-        <a href="{% url 'vehicles:list' %}"
-           class="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition">
-            + New Job Card
-        </a>
+        <div class="flex flex-wrap items-center gap-2">
+            <div id="live-sync-list"
+                 class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 shadow-sm">
+                <span data-live-dot class="h-2 w-2 rounded-full bg-emerald-500"></span>
+                <span data-live-label>Live</span>
+                <button type="button" data-live-refresh title="Refresh now" class="ml-0.5 text-slate-400 hover:text-indigo-600 transition">
+                    <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182" />
+                    </svg>
+                </button>
+            </div>
+            <details class="relative">
+                <summary class="list-none cursor-pointer inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm font-semibold text-emerald-700 hover:bg-emerald-100 transition">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                    </svg>
+                    Export .xlsx
+                </summary>
+                <div class="absolute right-0 z-20 mt-1.5 w-44 rounded-xl border border-slate-200 bg-white py-1.5 shadow-lg">
+                    <a href="{% url 'jobcards:export_xlsx' %}?range=today" class="block px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">Today</a>
+                    <a href="{% url 'jobcards:export_xlsx' %}?range=week" class="block px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">This Week</a>
+                    <a href="{% url 'jobcards:export_xlsx' %}?range=month" class="block px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">This Month</a>
+                    <div class="my-1 border-t border-slate-100"></div>
+                    <a href="{% url 'jobcards:export_xlsx' %}?{% if search %}search={{ search|urlencode }}&{% endif %}{% if current_status %}status={{ current_status|urlencode }}&{% endif %}{% if date_from %}date_from={{ date_from|date:'Y-m-d' }}&{% endif %}{% if date_to %}date_to={{ date_to|date:'Y-m-d' }}{% endif %}" class="block px-4 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50">Current Filter</a>
+                </div>
+            </details>
+            <a href="{% url 'vehicles:list' %}"
+               class="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition">
+                + New Job Card
+            </a>
+        </div>
     {% endif %}
 </div>
 
@@ -188,5 +215,13 @@
 {% else %}
     {% url 'vehicles:list' as vehicles_url %}
     {% include "components/empty_state.html" with title="No job cards yet" subtitle="Choose a vehicle to create your first job card." cta_url=vehicles_url cta_label="Choose a Vehicle" %}
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if user.can_manage_jobs %}
+<script>
+    window.initLiveJobSync("{% url 'jobcards:live_snapshot' %}", "live-sync-list", 10000);
+</script>
 {% endif %}
 {% endblock %}
