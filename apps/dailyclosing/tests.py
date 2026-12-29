@@ -214,18 +214,136 @@ class DailyClosingTests(TestCase):
         self.client.force_login(self.manager)
         self.assertEqual(self.client.get(reverse("dailyclosing:presets")).status_code, 200)
 
-    def test_excel_export_contains_two_sheets_and_live_formulas(self):
+    def test_excel_export_contains_all_sheets_and_live_formulas(self):
         import openpyxl
 
+        from apps.billing.services import create_invoice_for_job_card
+        from apps.customers.models import Customer
+        from apps.jobcards.choices import Priority
+        from apps.jobcards.services import create_job_card
+        from apps.services.models import Service
+        from apps.vehicles.models import Vehicle
+
         self._seed_sample_day()
+        # Add a discounted Lube bill with a Material line inside it
+        create_quick_sale(
+            sale_type=SaleType.LUBE,
+            items=[
+                {"item_type": ItemType.PART, "item_category": ItemCategory.OIL, "description": "Oil X", "quantity": Decimal("1.000"), "unit_price": Decimal("10.000")},
+                {"item_type": ItemType.PART, "item_category": ItemCategory.MATERIAL, "description": "Wiper", "quantity": Decimal("1.000"), "unit_price": Decimal("2.000")},
+            ],
+            sale_date=self.day,
+            external_bill_no="80050",
+            discount_amount=Decimal("1.500"),
+            tax_rate=Decimal("5.00"),
+            payment_method=PaymentMethod.CASH,
+            created_by=self.staff,
+        )
+        # Add a standalone JOB_CARD invoice on the same business day
+        cust = Customer.objects.create(full_name="Ali Oman", phone_number="99112233")
+        veh = Vehicle.objects.create(customer=cust, registration_number="OM12345", make="Nissan", model="Patrol", category="SUV")
+        svc = Service.objects.create(name="Full Checkup", base_price=Decimal("20.000"), estimated_duration=60)
+        jc = create_job_card(vehicle=veh, services=[svc], priority=Priority.NORMAL)
+        create_invoice_for_job_card(jc, sale_date=self.day, created_by=self.staff)
+
         buf = build_daily_closing_workbook(self.day)
         wb = openpyxl.load_workbook(BytesIO(buf.getvalue()), data_only=False)
-        self.assertEqual(wb.sheetnames, ["Lube", "Wash"])
+        self.assertEqual(wb.sheetnames, ["Lube", "Wash", "Job Cards", "Payments", "Pending Credit"])
 
         ws_lube = wb["Lube"]
         ws_wash = wb["Wash"]
+        ws_jc = wb["Job Cards"]
         self.assertTrue(any(isinstance(c.value, str) and "SUM(" in c.value for row in ws_lube.iter_rows() for c in row))
-        self.assertTrue(any(isinstance(c.value, str) and "Lube!" in c.value for row in ws_wash.iter_rows() for c in row))
+        # Lube row formula subtracts Discount column (-O)
+        self.assertTrue(any(isinstance(c.value, str) and "-O" in c.value for row in ws_lube.iter_rows() for c in row))
+        # Wash links to Lube!, Job Cards!, Payments!, and Pending Credit!
+        wash_vals = [str(c.value) for row in ws_wash.iter_rows() for c in row if isinstance(c.value, str)]
+        self.assertTrue(any("Lube!" in v for v in wash_vals))
+        self.assertTrue(any("Job Cards" in v for v in wash_vals))
+        self.assertTrue(any("Payments!" in v for v in wash_vals))
+        self.assertTrue(any("Pending Credit" in v for v in wash_vals))
+        # Job Cards sheet contains the standalone job card invoice
+        jc_vals = [str(c.value) for row in ws_jc.iter_rows() for c in row if c.value is not None]
+        self.assertIn(jc.job_number, jc_vals)
+
+    def test_excel_wash_sheet_does_not_truncate_over_200_entries(self):
+        import openpyxl
+
+        for idx in range(210):
+            create_quick_sale(
+                sale_type=SaleType.WASH,
+                items=[{
+                    "item_type": ItemType.SERVICE,
+                    "item_category": ItemCategory.WASH,
+                    "description": "Quick Wash",
+                    "quantity": Decimal("1.000"),
+                    "unit_price": Decimal("2.000"),
+                }],
+                sale_date=self.day,
+                external_bill_no=f"W-{idx+1:04d}",
+                tax_rate=Decimal("0.00"),
+                payment_method=PaymentMethod.CASH,
+                created_by=self.staff,
+            )
+
+        buf = build_daily_closing_workbook(self.day)
+        wb = openpyxl.load_workbook(BytesIO(buf.getvalue()), data_only=False)
+        ws_wash = wb["Wash"]
+        flat = {str(c.value) for row in ws_wash.iter_rows() for c in row if c.value is not None}
+        self.assertIn("W-0001", flat)
+        self.assertIn("W-0210", flat)
+
+    def test_period_report_excel_export_daily_weekly_monthly(self):
+        import openpyxl
+
+        self._seed_sample_day()
+        self.client.force_login(self.staff)
+        for rng in ("today", "week", "month"):
+            res = self.client.get(reverse("dailyclosing:reports_export_xlsx"), {"range": rng})
+            self.assertEqual(res.status_code, 200)
+            wb = openpyxl.load_workbook(BytesIO(res.content), data_only=False)
+            self.assertIn("Summary", wb.sheetnames)
+            self.assertIn("Daily Breakdown", wb.sheetnames)
+            self.assertIn("Job Card Invoices", wb.sheetnames)
+
+        res_custom = self.client.get(
+            reverse("dailyclosing:reports_export_xlsx"),
+            {"start": "2026-12-01", "end": "2026-12-31"},
+        )
+        self.assertEqual(res_custom.status_code, 200)
+        wb_custom = openpyxl.load_workbook(BytesIO(res_custom.content), data_only=False)
+        wash_vals = {
+            str(c.value)
+            for row in wb_custom["Wash Sales"].iter_rows()
+            for c in row
+            if c.value is not None
+        }
+        self.assertIn("80001", wash_vals)
+
+    def test_preset_edit_and_delete(self):
+        from .models import QuickSalePreset
+
+        ensure_default_presets()
+        preset = QuickSalePreset.objects.first()
+        self.client.force_login(self.manager)
+
+        res = self.client.post(
+            reverse("dailyclosing:preset_edit", args=[preset.pk]),
+            {
+                "sale_type": preset.sale_type,
+                "name": "Renamed Preset",
+                "default_price": "9.500",
+                "sort_order": 1,
+            },
+        )
+        self.assertEqual(res.status_code, 302)
+        preset.refresh_from_db()
+        self.assertEqual(preset.name, "Renamed Preset")
+        self.assertEqual(preset.default_price, Decimal("9.500"))
+
+        res = self.client.post(reverse("dailyclosing:preset_delete", args=[preset.pk]))
+        self.assertEqual(res.status_code, 302)
+        self.assertFalse(QuickSalePreset.objects.filter(pk=preset.pk).exists())
 
     def test_default_presets_seeded_idempotently(self):
         ensure_default_presets()

@@ -184,3 +184,52 @@ class JobCardTests(TestCase):
         self.vehicle.refresh_from_db()
         self.assertEqual(jc2.odometer_reading, 45500)
         self.assertEqual(self.vehicle.odometer_reading, 46200)
+
+    def test_jobcards_export_xlsx_and_rbac(self):
+        from io import BytesIO
+
+        import openpyxl
+        from django.urls import reverse
+
+        jc = create_job_card(
+            vehicle=self.vehicle, services=[self.oil], priority=Priority.HIGH
+        )
+        self.client.force_login(self.mechanic)
+        self.assertEqual(self.client.get(reverse("jobcards:export_xlsx")).status_code, 403)
+
+        self.client.force_login(self.staff)
+        for rng in ("today", "week", "month"):
+            res = self.client.get(reverse("jobcards:export_xlsx"), {"range": rng})
+            self.assertEqual(res.status_code, 200)
+            wb = openpyxl.load_workbook(BytesIO(res.content), data_only=False)
+            self.assertEqual(wb.sheetnames, ["Job Cards", "Service Lines"])
+            ws = wb["Job Cards"]
+            flat = {str(c.value) for row in ws.iter_rows() for c in row if c.value is not None}
+            self.assertIn(jc.job_number, flat)
+
+    def test_live_snapshot_changes_when_mechanic_completes_service(self):
+        from django.urls import reverse
+
+        jc = create_job_card(
+            vehicle=self.vehicle, services=[self.oil], priority=Priority.NORMAL
+        )
+        line = jc.services.first()
+        assign_technician(line, self.mechanic)
+
+        self.client.force_login(self.mechanic)
+        self.assertEqual(self.client.get(reverse("jobcards:live_snapshot")).status_code, 403)
+
+        self.client.force_login(self.staff)
+        snap1 = self.client.get(reverse("jobcards:live_snapshot")).json()
+        detail1 = self.client.get(reverse("jobcards:live_snapshot"), {"job_card": str(jc.pk)}).json()
+        self.assertEqual(detail1["overall_status"], JobCardStatus.NOT_STARTED)
+
+        change_status(line, JobStatus.IN_PROGRESS, self.mechanic)
+        change_status(line, JobStatus.COMPLETED, self.mechanic)
+
+        snap2 = self.client.get(reverse("jobcards:live_snapshot")).json()
+        detail2 = self.client.get(reverse("jobcards:live_snapshot"), {"job_card": str(jc.pk)}).json()
+        self.assertNotEqual(snap1["signature"], snap2["signature"])
+        self.assertNotEqual(detail1["signature"], detail2["signature"])
+        self.assertEqual(detail2["overall_status"], JobCardStatus.COMPLETED)
+        self.assertEqual(detail2["completed_count"], 1)

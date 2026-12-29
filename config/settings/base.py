@@ -54,6 +54,7 @@ INSTALLED_APPS = [
     'apps.vehicles',
     'apps.billing',
     'apps.dailyclosing',
+    'apps.inventory',
     'apps.notifications',
     'apps.core'
 

@@ -14,7 +14,7 @@ from apps.billing.models import Invoice, ItemCategory, ItemType, PaymentMethod, 
 from apps.billing.services import create_quick_sale
 from apps.core.constants import DEFAULT_PAGE_SIZE
 
-from .exports import build_daily_closing_workbook
+from .exports import build_daily_closing_workbook, build_period_report_workbook
 from .forms import (
     DailyClosingForm,
     ExpenseForm,
@@ -399,32 +399,64 @@ class DailyClosingPrintView(StaffRequiredMixin, View):
         )
 
 
+def _resolve_report_dates(request):
+    today = timezone.localdate()
+    preset = request.GET.get("range", "")
+    start_raw = request.GET.get("start")
+    end_raw = request.GET.get("end")
+    if start_raw or end_raw:
+        start_date = _parse_date(start_raw, fallback=today - timedelta(days=6))
+        end_date = _parse_date(end_raw, fallback=today)
+        label = "Sales Report"
+    elif preset == "today":
+        start_date = end_date = today
+        label = "Daily Sales Report"
+    elif preset == "week":
+        start_date = today - timedelta(days=today.weekday())
+        end_date = today
+        label = "Weekly Sales Report"
+    elif preset == "month":
+        start_date = today.replace(day=1)
+        end_date = today
+        label = "Monthly Sales Report"
+    elif preset == "7d":
+        start_date = today - timedelta(days=6)
+        end_date = today
+        label = "7-Day Sales Report"
+    else:
+        start_date = today - timedelta(days=6)
+        end_date = today
+        label = "Sales Report"
+    if start_date > end_date:
+        start_date, end_date = end_date, start_date
+    return start_date, end_date, preset, label
+
+
 class PeriodReportView(StaffRequiredMixin, View):
     template_name = "dailyclosing/period_report.html"
 
     def get(self, request):
-        today = timezone.localdate()
-        preset = request.GET.get("range", "")
-        if preset == "today":
-            start_date = end_date = today
-        elif preset == "month":
-            start_date = today.replace(day=1)
-            end_date = today
-        elif preset == "7d":
-            start_date = today - timedelta(days=6)
-            end_date = today
-        else:
-            start_date = _parse_date(request.GET.get("start"), fallback=today - timedelta(days=6))
-            end_date = _parse_date(request.GET.get("end"), fallback=today)
-            if start_date > end_date:
-                start_date, end_date = end_date, start_date
-
+        start_date, end_date, preset, _label = _resolve_report_dates(request)
         report = get_period_report(start_date, end_date)
         return render(
             request,
             self.template_name,
             {"report": report, "active_range": preset},
         )
+
+
+class PeriodReportExportView(StaffRequiredMixin, View):
+    def get(self, request):
+        start_date, end_date, preset, label = _resolve_report_dates(request)
+        buf = build_period_report_workbook(start_date, end_date, label=label)
+        tag = preset if preset in ("today", "week", "7d", "month") else "custom"
+        filename = f"sales_report_{tag}_{start_date.isoformat()}_to_{end_date.isoformat()}.xlsx"
+        response = HttpResponse(
+            buf.getvalue(),
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        response["Content-Disposition"] = f'attachment; filename="{filename}"'
+        return response
 
 
 class QuickSalePresetListView(ManageUsersMixin, View):
@@ -472,4 +504,68 @@ class QuickSalePresetToggleView(ManageUsersMixin, View):
         preset.save(update_fields=["is_active", "updated_at"])
         state = "activated" if preset.is_active else "deactivated"
         messages.success(request, f"Preset '{preset.name}' {state}.")
+        return redirect("dailyclosing:presets")
+
+
+class QuickSalePresetEditView(ManageUsersMixin, View):
+    template_name = "dailyclosing/presets.html"
+
+    def get(self, request, pk):
+        preset = get_object_or_404(QuickSalePreset, pk=pk)
+        form = QuickSalePresetForm(
+            initial={
+                "sale_type": preset.sale_type,
+                "name": preset.name,
+                "default_price": preset.default_price,
+                "sort_order": preset.sort_order,
+            }
+        )
+        return render(
+            request,
+            self.template_name,
+            {
+                "presets": QuickSalePreset.objects.all(),
+                "form": form,
+                "editing_preset": preset,
+            },
+        )
+
+    def post(self, request, pk):
+        preset = get_object_or_404(QuickSalePreset, pk=pk)
+        form = QuickSalePresetForm(request.POST)
+        if form.is_valid():
+            cd = form.cleaned_data
+            conflict = QuickSalePreset.objects.filter(
+                sale_type=cd["sale_type"],
+                name=cd["name"].strip(),
+            ).exclude(pk=preset.pk)
+            if conflict.exists():
+                form.add_error("name", "A preset with this name already exists for this type.")
+            else:
+                preset.sale_type = cd["sale_type"]
+                preset.name = cd["name"].strip()
+                preset.default_price = cd["default_price"]
+                preset.sort_order = cd["sort_order"]
+                preset.save()
+                messages.success(request, f"Updated preset '{preset.name}'.")
+                return redirect("dailyclosing:presets")
+        return render(
+            request,
+            self.template_name,
+            {
+                "presets": QuickSalePreset.objects.all(),
+                "form": form,
+                "editing_preset": preset,
+            },
+        )
+
+
+class QuickSalePresetDeleteView(ManageUsersMixin, View):
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        preset = get_object_or_404(QuickSalePreset, pk=pk)
+        name = preset.name
+        preset.delete()
+        messages.success(request, f"Removed preset '{name}'.")
         return redirect("dailyclosing:presets")
