@@ -318,7 +318,7 @@ def _populate_payments_sheet(ws, payments, workshop_name, title_right, num_fmt, 
             inv.get_sale_type_display(),
             cust_veh,
             pay.get_payment_method_display(),
-            pay.reference_number or "",
+            pay.reference or "",
             pay.recorded_by.get_full_name() or pay.recorded_by.username if pay.recorded_by_id else "",
             _to_float(pay.amount),
         ])
