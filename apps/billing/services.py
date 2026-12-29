@@ -301,7 +301,7 @@ def create_quick_sale(
                     and payment_method
                     and invoice.total_amount > Decimal("0")
                 ):
-                    record_payment(
+                    invoice = record_payment(
                         invoice,
                         amount=invoice.total_amount,
                         payment_method=payment_method,
